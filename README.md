@@ -6,7 +6,7 @@
 
 Free and open-source, offline-first Android school schedule and task planner built with Kotlin, Jetpack Compose, and Room (SQLite).
 
-Built by **Al-dison Ahadain** (BS Information Systems).
+Built by **Al-dison Ahadain** 
 
 ![Sked Tracker Showcase](assets/sked-tracker-teaser.png)
 
