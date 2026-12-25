@@ -68,6 +68,8 @@ function defaultData() {
     introPlayed: false,
     onboardingDone: false,
     onboardingStep: 0,
+    walkthroughDone: false,
+    walkthroughStep: 0,
     profile: { name: "", semester: "School Year 2026", schoolDays: [1, 2, 3, 4, 5], loadExamples: true, avatarDataUrl: "" },
     darkMode: false,
     notificationsEnabled: true,
@@ -178,6 +180,10 @@ function normalizeState(raw) {
       }))
     : [];
   merged.attendance = Array.isArray(merged.attendance) ? merged.attendance : [];
+  if (raw && typeof raw.walkthroughDone !== "boolean") {
+    merged.walkthroughDone = Boolean(merged.onboardingDone);
+  }
+  merged.walkthroughStep = clampInt(merged.walkthroughStep, 0, 3, 0);
   return merged;
 }
 
@@ -862,6 +868,9 @@ function render() {
   } else if (!state.onboardingDone) {
     screenKey = `onboarding-${state.onboardingStep}`;
     viewHtml = renderOnboarding();
+  } else if (!state.walkthroughDone) {
+    screenKey = `walkthrough-${state.walkthroughStep}`;
+    viewHtml = renderWalkthrough();
   } else if (state.route === "settings") {
     screenKey = "settings";
     viewHtml = renderSettings();
@@ -901,6 +910,8 @@ function render() {
     introTimer = setTimeout(finishIntro, 2750);
   } else if (screenKey.startsWith("onboarding-")) {
     bindOnboardingEvents();
+  } else if (screenKey.startsWith("walkthrough-")) {
+    bindWalkthroughEvents();
   } else if (screenKey === "settings") {
     bindSettingsEvents();
   } else if (screenKey === "widgets") {
@@ -933,6 +944,140 @@ function renderIntro() {
       </div>
     </div>
   `;
+}
+
+function renderWalkthrough() {
+  const step = state.walkthroughStep || 0;
+  const pages = [
+    {
+      kicker: "100% OFFLINE OCR",
+      title: "Upload your COR",
+      desc: "Drop a screenshot of your COR or class schedule. Sked Tracker reads subjects, days, times, and rooms locally so you can import them in one tap.",
+      visual: `
+        <div class="wt-card">
+          <div class="wt-row-between">
+            <strong>COR_2ndSem.png</strong>
+            <span class="wt-lime-pill">3 detected</span>
+          </div>
+          <div class="wt-cor-row"><span class="wt-check">✓</span><div><strong>Web Development</strong><span>IS 204 · MWF 9:00 AM · Lab 302</span></div></div>
+          <div class="wt-cor-row"><span class="wt-check">✓</span><div><strong>Database Systems</strong><span>IS 208 · TTh 1:00 PM · Room 204</span></div></div>
+          <div class="wt-cor-row"><span class="wt-check">✓</span><div><strong>HCI Design</strong><span>IS 212 · MWF 3:00 PM · Room 108</span></div></div>
+        </div>
+      `,
+    },
+    {
+      kicker: "LIVE SCHEDULE",
+      title: "Always know what is next",
+      desc: "Your Today screen shows your next class, compact exam countdown pills, and automatic reminders before class starts.",
+      visual: `
+        <div style="width:100%;display:flex;flex-direction:column;gap:10px;">
+          <div class="wt-lime-card">
+            <div class="wt-lime-sub">Up Next</div>
+            <div class="wt-lime-big">in 15 min</div>
+            <div class="wt-lime-title">Web Development</div>
+            <div class="wt-lime-sub">9:00 AM - 10:30 AM · Lab 302</div>
+          </div>
+          <div class="wt-cd-pill"><span class="wt-lime-pill">4d left</span><strong>Midterm Exam</strong></div>
+        </div>
+      `,
+    },
+    {
+      kicker: "TASKS & ATTENDANCE",
+      title: "Track tasks and absences",
+      desc: "Tap the center + button anytime for a quick task, and log Present, Late, or Absent per subject to watch your remaining absence limit.",
+      visual: `
+        <div class="wt-card">
+          <div class="wt-row-between">
+            <strong>Absences: 1 / 5</strong>
+            <span class="wt-lime-pill">4 left</span>
+          </div>
+          <div class="wt-bar-track"><div class="wt-bar-fill" style="width:20%;"></div></div>
+          <div class="wt-chips-3">
+            <span class="lime">Present</span>
+            <span>Late</span>
+            <span class="danger">Absent</span>
+          </div>
+          <div class="wt-hint-row"><span class="wt-plus">+</span><span>Tap + in the bottom bar for instant tasks</span></div>
+        </div>
+      `,
+    },
+    {
+      kicker: "WIDGETS & BACKUP",
+      title: "Offline and ready to share",
+      desc: "Add 6 home screen widgets, upload your profile picture in Settings, and share your class schedule file with classmates.",
+      visual: `
+        <div class="wt-widgets-2">
+          <div class="wt-w-lime">
+            <span>UP NEXT</span>
+            <div><strong>in 15m</strong><small>Lab 302</small></div>
+          </div>
+          <div class="wt-w-dark">
+            <span>6 WIDGETS</span>
+            <div><strong>100%</strong><small>Offline & shareable</small></div>
+          </div>
+        </div>
+      `,
+    },
+  ];
+  const cur = pages[step] || pages[0];
+  const isLast = step === pages.length - 1;
+
+  return `
+    <div class="wt-screen">
+      <div class="wt-top">
+        <span class="wt-counter">${step + 1} of ${pages.length}</span>
+        <button type="button" class="wt-skip" id="wt-skip">Skip</button>
+      </div>
+      <div class="wt-body">
+        ${cur.visual}
+        <span class="wt-kicker">${cur.kicker}</span>
+        <h1 class="wt-title">${cur.title}</h1>
+        <p class="wt-desc">${cur.desc}</p>
+      </div>
+      <div class="wt-foot">
+        <div class="wt-dots">
+          ${pages.map((_, idx) => `<button type="button" class="wt-dot ${idx === step ? "active" : ""}" data-wt-dot="${idx}" aria-label="Slide ${idx + 1}"></button>`).join("")}
+        </div>
+        <div class="wt-actions">
+          ${step > 0 ? `<button type="button" class="wt-back" id="wt-back">Back</button>` : ""}
+          <button type="button" class="btn-lime" id="wt-next">${isLast ? "Start using Sked Tracker" : "Next"}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindWalkthroughEvents() {
+  const finish = () => {
+    state.walkthroughDone = true;
+    state.walkthroughStep = 0;
+    state.route = "tabs";
+    render();
+  };
+  const skipBtn = document.getElementById("wt-skip");
+  if (skipBtn) skipBtn.onclick = finish;
+
+  const backBtn = document.getElementById("wt-back");
+  if (backBtn) backBtn.onclick = () => { state.walkthroughStep = Math.max(0, state.walkthroughStep - 1); render(); };
+
+  const nextBtn = document.getElementById("wt-next");
+  if (nextBtn) {
+    nextBtn.onclick = () => {
+      if (state.walkthroughStep < 3) {
+        state.walkthroughStep += 1;
+        render();
+      } else {
+        finish();
+      }
+    };
+  }
+
+  document.querySelectorAll("[data-wt-dot]").forEach(btn => {
+    btn.onclick = () => {
+      state.walkthroughStep = Number(btn.dataset.wtDot) || 0;
+      render();
+    };
+  });
 }
 
 function renderOnboarding() {
@@ -1741,6 +1886,8 @@ function bindOnboardingEvents() {
         render();
       } else {
         state.onboardingDone = true;
+        state.walkthroughDone = false;
+        state.walkthroughStep = 0;
         state.route = "tabs";
         if (state.profile.loadExamples && state.subjects.length === 0) {
           const seeded = seedExamples(state.profile.schoolDays);

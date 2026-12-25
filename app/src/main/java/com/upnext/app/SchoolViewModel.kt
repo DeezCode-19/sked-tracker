@@ -106,6 +106,7 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
                 semester = semester.trim().ifEmpty { "School Year 2026" },
                 schoolDays = schoolDays.ifEmpty { setOf(1, 2, 3, 4, 5) },
                 onboardingDone = true,
+                walkthroughDone = false,
             )
         )
         if (loadSampleData) {
@@ -114,6 +115,10 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
                 refreshWidgets()
             }
         }
+    }
+
+    fun completeWalkthrough() {
+        prefs.setWalkthroughDone(true)
     }
 
     private fun refreshWidgets() {
@@ -434,6 +439,7 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
                         classReminderMinutes = bp.classReminderMinutes,
                         dailySummaryHour = bp.dailySummaryHour,
                         onboardingDone = true,
+                        walkthroughDone = true,
                     )
                 )
             }

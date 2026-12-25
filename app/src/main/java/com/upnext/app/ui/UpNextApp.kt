@@ -40,6 +40,7 @@ import com.upnext.app.ui.components.FloatingTabItem
 import com.upnext.app.ui.components.QuickAddTaskSheet
 import com.upnext.app.ui.onboarding.IntroScreen
 import com.upnext.app.ui.onboarding.OnboardingScreen
+import com.upnext.app.ui.onboarding.WalkthroughScreen
 import com.upnext.app.ui.schedule.ScheduleScreen
 import com.upnext.app.ui.settings.SettingsScreen
 import com.upnext.app.ui.subjects.ScheduleScanScreen
@@ -103,6 +104,11 @@ fun UpNextApp(vm: SchoolViewModel = viewModel()) {
                 },
             )
         }
+        return
+    }
+
+    if (!profile.walkthroughDone) {
+        WalkthroughScreen(onFinish = { vm.completeWalkthrough() })
         return
     }
 

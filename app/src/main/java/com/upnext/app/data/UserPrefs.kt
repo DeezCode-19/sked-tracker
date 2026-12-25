@@ -10,6 +10,7 @@ data class UserProfile(
     val semester: String = "Grade / Term",
     val schoolDays: Set<Int> = setOf(1, 2, 3, 4, 5),
     val onboardingDone: Boolean = false,
+    val walkthroughDone: Boolean = false,
     val darkMode: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val classReminderMinutes: Int = 10,
@@ -27,11 +28,13 @@ class UserPrefs(context: Context) {
     private fun read(): UserProfile {
         val rawDays = prefs.getString("school_days", "1,2,3,4,5").orEmpty()
         val days = rawDays.split(",").mapNotNull { it.toIntOrNull() }.toSet().ifEmpty { setOf(1, 2, 3, 4, 5) }
+        val onboardingDone = prefs.getBoolean("onboarding_done", false)
         return UserProfile(
             name = prefs.getString("name", "").orEmpty(),
             semester = prefs.getString("semester", "School Year 2026").orEmpty(),
             schoolDays = days,
-            onboardingDone = prefs.getBoolean("onboarding_done", false),
+            onboardingDone = onboardingDone,
+            walkthroughDone = prefs.getBoolean("walkthrough_done", onboardingDone),
             darkMode = prefs.getBoolean("dark_mode", false),
             notificationsEnabled = prefs.getBoolean("notifications_enabled", true),
             classReminderMinutes = prefs.getInt("class_reminder_minutes", 10),
@@ -46,6 +49,7 @@ class UserPrefs(context: Context) {
             .putString("semester", profile.semester)
             .putString("school_days", profile.schoolDays.sorted().joinToString(","))
             .putBoolean("onboarding_done", profile.onboardingDone)
+            .putBoolean("walkthrough_done", profile.walkthroughDone)
             .putBoolean("dark_mode", profile.darkMode)
             .putBoolean("notifications_enabled", profile.notificationsEnabled)
             .putInt("class_reminder_minutes", profile.classReminderMinutes)
@@ -73,6 +77,10 @@ class UserPrefs(context: Context) {
 
     fun setAvatarPath(path: String) {
         save(_profile.value.copy(avatarPath = path))
+    }
+
+    fun setWalkthroughDone(done: Boolean) {
+        save(_profile.value.copy(walkthroughDone = done))
     }
 
     fun clearAll() {
