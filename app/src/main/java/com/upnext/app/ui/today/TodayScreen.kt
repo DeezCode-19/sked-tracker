@@ -1,10 +1,12 @@
 package com.upnext.app.ui.today
 
 import android.Manifest
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +55,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.upnext.app.R
 import com.upnext.app.SchoolViewModel
+import com.upnext.app.data.ProfilePhotoStore
 import com.upnext.app.data.ScheduleEntry
 import com.upnext.app.data.TaskEntry
 import com.upnext.app.domain.CountdownItem
@@ -91,6 +97,8 @@ import com.upnext.app.ui.theme.LocalDarkTheme
 import com.upnext.app.ui.theme.MonoWhite
 import com.upnext.app.ui.theme.SubjectCategory
 import com.upnext.app.ui.theme.card
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
@@ -126,6 +134,10 @@ fun TodayScreen(
     val (salutation, displayName) = greetingText(now, profile.name)
     var activeCategory by remember { mutableStateOf<SubjectCategory?>(null) }
     val isDark = LocalDarkTheme.current
+    var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(profile.avatarPath) {
+        avatarBitmap = withContext(Dispatchers.IO) { ProfilePhotoStore.loadBitmap(profile.avatarPath) }
+    }
 
     val filteredTodays = remember(state.todaysClasses, activeCategory) {
         if (activeCategory == null) state.todaysClasses else state.todaysClasses.filter { it.category == activeCategory?.name }
@@ -147,14 +159,25 @@ fun TodayScreen(
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color(0xFF27272C) else Color(0xFF141416)),
+                        .background(if (isDark) Color(0xFF27272C) else Color(0xFF141416))
+                        .clickable(onClick = onOpenSettings),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        initialsOf(profile.name),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MonoWhite,
-                    )
+                    val bmp = avatarBitmap
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "Profile picture",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text(
+                            initialsOf(profile.name),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MonoWhite,
+                        )
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -231,12 +254,13 @@ fun TodayScreen(
                     onAction = onAddSubject,
                 )
             }
-            item(key = "countdowns") {
-                CountdownsSection(
-                    countdowns = countdowns,
-                    onOpenTask = onOpenTask,
-                    onSeedSamples = { vm.seedSampleCountdowns() },
-                )
+            if (countdowns.isNotEmpty()) {
+                item(key = "countdowns") {
+                    CountdownsSection(
+                        countdowns = countdowns,
+                        onOpenTask = onOpenTask,
+                    )
+                }
             }
         } else {
             state.current?.let { current ->
@@ -250,12 +274,13 @@ fun TodayScreen(
                 }
             }
 
-            item(key = "countdowns") {
-                CountdownsSection(
-                    countdowns = countdowns,
-                    onOpenTask = onOpenTask,
-                    onSeedSamples = { vm.seedSampleCountdowns() },
-                )
+            if (countdowns.isNotEmpty()) {
+                item(key = "countdowns") {
+                    CountdownsSection(
+                        countdowns = countdowns,
+                        onOpenTask = onOpenTask,
+                    )
+                }
             }
 
             item(key = "classes") {
@@ -403,32 +428,14 @@ private fun NotificationsSheet(
     val context = LocalContext.current
     val isDark = LocalDarkTheme.current
     val unreadCount = alerts.count { it.id !in readIds }
-    var testStatus by remember { mutableStateOf<String?>(null) }
-    var pendingTestAfterGrant by remember { mutableStateOf(false) }
-
-    fun sendTest() {
-        val sample = alerts.firstOrNull()
-        val title = sample?.title ?: "Sked Tracker"
-        val body = sample?.body ?: "Automatic reminders are active."
-        val sent = NotificationHelper.sendReminderNotification(context, title, body)
-        testStatus = if (sent) "Test notification sent" else "Allow notifications in system settings"
-    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            if (pendingTestAfterGrant) sendTest() else testStatus = "Automatic reminders enabled"
-        } else {
-            testStatus = "Notification permission denied"
-        }
-        pendingTestAfterGrant = false
-    }
+    ) {}
 
     fun handleToggle(enable: Boolean) {
         onToggleEnabled(enable)
         if (enable && !NotificationHelper.hasSystemPermission(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pendingTestAfterGrant = false
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -561,57 +568,6 @@ private fun NotificationsSheet(
                                 .padding(horizontal = 13.dp, vertical = 7.dp),
                         )
                     }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            // Send test notification pill button + inline status
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable {
-                            if (NotificationHelper.hasSystemPermission(context)) {
-                                sendTest()
-                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                pendingTestAfterGrant = true
-                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                sendTest()
-                            }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_bell),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Send test notification",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
-
-                testStatus?.let { msg ->
-                    Text(
-                        msg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
                 }
             }
 
@@ -887,7 +843,6 @@ private fun NextCard(
 private fun CountdownsSection(
     countdowns: List<CountdownItem>,
     onOpenTask: (Long) -> Unit,
-    onSeedSamples: () -> Unit,
 ) {
     Row(
         Modifier
@@ -898,40 +853,11 @@ private fun CountdownsSection(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (countdowns.isEmpty()) {
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.card)
-                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    .clickable(onClick = onSeedSamples)
-                    .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Load sample",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LimeInk,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(LimeAccent)
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Pin exams & deadlines",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        } else {
-            countdowns.forEach { item ->
-                CountdownPill(
-                    item = item,
-                    onClick = { onOpenTask(item.entry.task.id) },
-                )
-            }
+        countdowns.forEach { item ->
+            CountdownPill(
+                item = item,
+                onClick = { onOpenTask(item.entry.task.id) },
+            )
         }
     }
 }

@@ -3,9 +3,11 @@ package com.upnext.app.ui.settings
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,10 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -70,10 +71,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.upnext.app.SchoolViewModel
 import com.upnext.app.data.BackupImportSummary
 import com.upnext.app.data.BackupPayload
+import com.upnext.app.data.ProfilePhotoStore
 import com.upnext.app.ui.components.FormTextField
 import com.upnext.app.ui.components.GroupedSection
 import com.upnext.app.ui.components.ListRow
 import com.upnext.app.ui.components.RowDivider
+import com.upnext.app.ui.initialsOf
 import com.upnext.app.ui.theme.APP_NAME
 import com.upnext.app.ui.theme.APP_VERSION
 import com.upnext.app.ui.theme.AlloRoundedFamily
@@ -81,7 +84,6 @@ import com.upnext.app.ui.theme.LimeAccent
 import com.upnext.app.ui.theme.LimeInk
 import com.upnext.app.ui.theme.LocalDarkTheme
 import com.upnext.app.ui.theme.MonoBlack
-import com.upnext.app.ui.theme.MonoOffWhite
 import com.upnext.app.ui.theme.MonoWhite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -152,6 +154,23 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            vm.updateProfilePhoto(uri) { ok ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(if (ok) "Profile picture updated" else "Could not load selected image")
+                }
+            }
+        }
+    }
+
+    var avatarBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(profile.avatarPath) {
+        avatarBitmap = withContext(Dispatchers.IO) { ProfilePhotoStore.loadBitmap(profile.avatarPath) }
+    }
 
     val exportFullLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -266,30 +285,93 @@ fun SettingsScreen(
                         ),
                     )
                 }
-                RowDivider()
+            }
+
+            GroupedSection(header = "Profile") {
+                val hasPhoto = profile.avatarPath.isNotBlank()
+                val isDark = LocalDarkTheme.current
+                val launchPhotoPicker = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+
                 Row(
-                    Modifier
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Palette", style = MaterialTheme.typography.bodyLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(MonoWhite, MonoOffWhite, LimeAccent, MonoBlack).forEach { color ->
-                            Box(
-                                Modifier
-                                    .size(20.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) Color(0xFF27272C) else MonoBlack)
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                            .clickable(onClick = launchPhotoPicker),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val bmp = avatarBitmap
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = "Profile picture",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Text(
+                                text = initialsOf(name.ifBlank { profile.name }),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MonoWhite,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(Modifier.weight(1f)) {
+                        Text("Profile picture", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = if (hasPhoto) "Tap to change your photo" else "Add a photo for your greeting",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Spacer(Modifier.width(12.dp))
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = if (hasPhoto) "Change" else "Upload",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = LimeInk,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(LimeAccent)
+                                .clickable(onClick = launchPhotoPicker)
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                        if (hasPhoto) {
+                            Text(
+                                text = "Remove",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(color)
-                                    .border(0.75.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                    .clickable {
+                                        vm.removeProfilePhoto()
+                                        scope.launch { snackbarHostState.showSnackbar("Profile picture removed") }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
                             )
                         }
                     }
                 }
-            }
-
-            GroupedSection(header = "Profile") {
+                RowDivider()
                 FormTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -302,23 +384,6 @@ fun SettingsScreen(
                     onValueChange = { semester = it },
                     placeholder = "Grade or term (e.g. Grade 9 or 2nd Sem)",
                     capitalization = KeyboardCapitalization.Words,
-                )
-            }
-
-            GroupedSection(header = "Setup") {
-                ListRow(
-                    title = "Replay intro & onboarding",
-                    subtitle = "Watch the intro animation and update setup",
-                    onClick = { vm.replayOnboarding() },
-                )
-                RowDivider()
-                ListRow(
-                    title = "Add sample exam countdowns",
-                    subtitle = "Insert sample Midterm Exam and Project Defense tasks to preview countdowns",
-                    onClick = {
-                        vm.seedSampleCountdowns()
-                        scope.launch { snackbarHostState.showSnackbar("Sample exam countdowns added") }
-                    },
                 )
             }
 

@@ -14,6 +14,7 @@ data class UserProfile(
     val notificationsEnabled: Boolean = true,
     val classReminderMinutes: Int = 10,
     val dailySummaryHour: Int = 8, // 0..23, or -1 for Off
+    val avatarPath: String = "",
 )
 
 /** Local SharedPreferences store for onboarding, profile, and appearance settings. */
@@ -35,6 +36,7 @@ class UserPrefs(context: Context) {
             notificationsEnabled = prefs.getBoolean("notifications_enabled", true),
             classReminderMinutes = prefs.getInt("class_reminder_minutes", 10),
             dailySummaryHour = prefs.getInt("daily_summary_hour", 8),
+            avatarPath = prefs.getString("avatar_path", "").orEmpty(),
         )
     }
 
@@ -48,6 +50,7 @@ class UserPrefs(context: Context) {
             .putBoolean("notifications_enabled", profile.notificationsEnabled)
             .putInt("class_reminder_minutes", profile.classReminderMinutes)
             .putInt("daily_summary_hour", profile.dailySummaryHour)
+            .putString("avatar_path", profile.avatarPath)
             .apply()
         _profile.value = profile
     }
@@ -68,8 +71,8 @@ class UserPrefs(context: Context) {
         save(_profile.value.copy(dailySummaryHour = hour))
     }
 
-    fun resetOnboarding() {
-        save(_profile.value.copy(onboardingDone = false))
+    fun setAvatarPath(path: String) {
+        save(_profile.value.copy(avatarPath = path))
     }
 
     fun clearAll() {

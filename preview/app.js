@@ -68,7 +68,7 @@ function defaultData() {
     introPlayed: false,
     onboardingDone: false,
     onboardingStep: 0,
-    profile: { name: "", semester: "School Year 2026", schoolDays: [1, 2, 3, 4, 5], loadExamples: true },
+    profile: { name: "", semester: "School Year 2026", schoolDays: [1, 2, 3, 4, 5], loadExamples: true, avatarDataUrl: "" },
     darkMode: false,
     notificationsEnabled: true,
     classReminderMinutes: 10,
@@ -113,8 +113,57 @@ function seedExamples(schoolDays) {
   return { subjects, tasks };
 }
 
+function sanitizeAvatarDataUrl(val) {
+  if (typeof val !== "string") return "";
+  const trimmed = val.trim();
+  return trimmed.startsWith("data:image/") ? trimmed : "";
+}
+
+function resizeAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || (file.type && !file.type.startsWith("image/"))) {
+      reject(new Error("Please choose an image file"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Could not process image"));
+          return;
+        }
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        const side = Math.min(srcW, srcH);
+        const sx = (srcW - side) / 2;
+        const sy = (srcH - side) / 2;
+        ctx.fillStyle = "#141416";
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => reject(new Error("Could not decode image"));
+      img.src = String(reader.result || "");
+    };
+    reader.onerror = () => reject(new Error("Could not read selected file"));
+    reader.readAsDataURL(file);
+  });
+}
+
 function normalizeState(raw) {
-  const merged = { ...defaultData(), ...raw };
+  const base = defaultData();
+  const merged = { ...base, ...raw };
+  merged.profile = {
+    ...base.profile,
+    ...(raw && raw.profile && typeof raw.profile === "object" ? raw.profile : {}),
+  };
+  merged.profile.avatarDataUrl = sanitizeAvatarDataUrl(merged.profile.avatarDataUrl);
   merged.subjects = Array.isArray(merged.subjects)
     ? merged.subjects.map(s => ({
         ...s,
@@ -246,64 +295,6 @@ function getCountdownTasks() {
     });
 }
 
-function addSampleCountdowns() {
-  const subj1 = state.subjects[0] ? state.subjects[0].id : null;
-  const subj2 = state.subjects[2]
-    ? state.subjects[2].id
-    : state.subjects[1]
-      ? state.subjects[1].id
-      : subj1;
-
-  const samples = [
-    {
-      title: "Midterm Exam",
-      kind: "exam",
-      dueOffset: 4,
-      subjectId: subj1,
-      notes: "Chapters 1 to 4, bring scientific calculator",
-    },
-    {
-      title: "Final Project Defense",
-      kind: "project",
-      dueOffset: 9,
-      subjectId: subj2,
-      notes: "Slide deck and 10-minute presentation",
-    },
-  ];
-
-  let added = 0;
-  const baseId = Date.now();
-  samples.forEach((s, idx) => {
-    const exists = state.tasks.some(
-      t => !t.done && t.title.toLowerCase() === s.title.toLowerCase()
-    );
-    if (!exists) {
-      state.tasks.unshift({
-        id: baseId + idx,
-        subjectId: s.subjectId,
-        title: s.title,
-        kind: s.kind,
-        dueOffset: s.dueOffset,
-        notes: s.notes,
-        done: false,
-        pinned: true,
-      });
-      added += 1;
-    } else {
-      const existing = state.tasks.find(
-        t => !t.done && t.title.toLowerCase() === s.title.toLowerCase()
-      );
-      if (existing && !existing.pinned) {
-        existing.pinned = true;
-        added += 1;
-      }
-    }
-  });
-
-  render();
-  showToast(added ? `Added ${added} sample ${added === 1 ? "countdown" : "countdowns"}` : "Sample countdowns already loaded");
-}
-
 function getSubjectAttendance(subjectId) {
   return (state.attendance || [])
     .filter(a => a.subjectId === subjectId)
@@ -425,6 +416,7 @@ function buildBackupPayload(mode) {
       name: state.profile.name || "Student",
       semester: state.profile.semester || "School Year 2026",
       schoolDays: [...(state.profile.schoolDays || [1, 2, 3, 4, 5])].sort((a, b) => a - b),
+      avatarDataUrl: sanitizeAvatarDataUrl(state.profile.avatarDataUrl),
       darkMode: Boolean(state.darkMode),
       classReminderMinutes: state.classReminderMinutes || 10,
       dailySummaryHour: state.dailySummaryHour ?? 8,
@@ -501,6 +493,7 @@ function parseBackupJson(rawText) {
       name: String(root.profile.name || "").trim() || "Student",
       semester: String(root.profile.semester || "").trim() || "School Year 2026",
       schoolDays: rawDays.length ? [...new Set(rawDays)].sort((a, b) => a - b) : [1, 2, 3, 4, 5],
+      avatarDataUrl: sanitizeAvatarDataUrl(root.profile.avatarDataUrl),
       darkMode: typeof root.profile.darkMode === "boolean" ? root.profile.darkMode : null,
       classReminderMinutes: Number.isFinite(Number(root.profile.classReminderMinutes))
         ? Number(root.profile.classReminderMinutes)
@@ -658,6 +651,7 @@ function applyBackupImport(parsed, strategy) {
         state.profile.name = parsed.profile.name;
         state.profile.semester = parsed.profile.semester;
         state.profile.schoolDays = parsed.profile.schoolDays;
+        state.profile.avatarDataUrl = parsed.profile.avatarDataUrl || "";
         if (parsed.profile.darkMode !== null) state.darkMode = parsed.profile.darkMode;
         if (parsed.profile.classReminderMinutes !== null) state.classReminderMinutes = parsed.profile.classReminderMinutes;
         if (parsed.profile.dailySummaryHour !== null) state.dailySummaryHour = parsed.profile.dailySummaryHour;
@@ -1044,6 +1038,7 @@ function renderSettings() {
   const doneCount = state.tasks.filter(t => t.done).length;
   const taskCount = state.tasks.length;
   const subjCount = state.subjects.length;
+  const avatarUrl = sanitizeAvatarDataUrl(state.profile.avatarDataUrl);
 
   return `
     <div class="top-nav-bar">
@@ -1062,15 +1057,6 @@ function renderSettings() {
           </div>
           <div class="switch-pill ${state.darkMode ? "on" : ""}"></div>
         </div>
-        <div class="list-row" style="cursor:default;">
-          <div class="row-main"><div class="row-title">Palette</div></div>
-          <div class="palette-dots">
-            <span style="background:#FFFFFF"></span>
-            <span style="background:#DCF473"></span>
-            <span style="background:#76767C"></span>
-            <span style="background:#141416"></span>
-          </div>
-        </div>
       </div>
 
       <div class="section-head">Home Screen</div>
@@ -1086,29 +1072,25 @@ function renderSettings() {
       </div>
 
       <div class="section-head">Profile</div>
+      <div class="group-card">
+        <div class="profile-photo-row">
+          <div class="profile-avatar-lg" id="settings-avatar-preview" title="${avatarUrl ? "Change profile picture" : "Upload profile picture"}">
+            ${avatarUrl ? `<img src="${esc(avatarUrl)}" alt="Profile" />` : initialsOf(state.profile.name)}
+          </div>
+          <div class="row-main">
+            <div class="row-title">Profile picture</div>
+            <div class="row-sub">${avatarUrl ? "Tap to change your photo" : "Add a photo for your greeting"}</div>
+          </div>
+          <div class="profile-photo-actions">
+            <button type="button" class="avatar-action-btn" id="settings-avatar-upload">${avatarUrl ? "Change" : "Upload"}</button>
+            ${avatarUrl ? `<button type="button" class="avatar-remove-btn" id="settings-avatar-remove">Remove</button>` : ""}
+          </div>
+        </div>
+      </div>
       <div class="input-card">
         <input id="settings-name" type="text" placeholder="Your name (e.g. AL-DISON)" value="${esc(state.profile.name)}" />
         <div style="height:1px;background:var(--border);margin-left:16px;"></div>
         <input id="settings-sem" type="text" placeholder="Grade or term (e.g. Grade 9 or 2nd Sem)" value="${esc(state.profile.semester)}" />
-      </div>
-
-      <div class="section-head">Setup</div>
-      <div class="group-card">
-        <div class="list-row" id="settings-replay-ob">
-          <div class="row-main">
-            <div class="row-title">Replay intro & onboarding</div>
-            <div class="row-sub">Watch the intro animation and update setup</div>
-          </div>
-          <div class="row-chevron">${SVGS.chevronRight}</div>
-        </div>
-        <div class="list-row" id="settings-add-sample-countdowns">
-          <div class="svg-tile sm">${SVGS.exam}</div>
-          <div class="row-main">
-            <div class="row-title">Add sample exam countdowns</div>
-            <div class="row-sub">Load Midterm Exam & Final Project Defense on Today</div>
-          </div>
-          <div class="row-chevron">${SVGS.chevronRight}</div>
-        </div>
       </div>
 
       <div class="section-head">Backup & Share</div>
@@ -1447,6 +1429,7 @@ function renderWidgets() {
 
 function renderToday() {
   const name = state.profile.name.trim() || "Student";
+  const avatarUrl = sanitizeAvatarDataUrl(state.profile.avatarDataUrl);
   const nextItem = getNextSession();
   const openTasks = state.tasks.filter(t => !t.done);
   const nextTasks = nextItem ? openTasks.filter(t => t.subjectId === nextItem.subject.id) : [];
@@ -1460,7 +1443,9 @@ function renderToday() {
   return `
     <div class="greeting-header">
       <div class="greeting-left">
-        <div class="avatar-circle">${initialsOf(name)}</div>
+        <button type="button" class="avatar-circle" id="today-avatar-btn" title="Profile & Settings" aria-label="Profile & Settings">
+          ${avatarUrl ? `<img src="${esc(avatarUrl)}" class="avatar-img" alt="" />` : initialsOf(name)}
+        </button>
         <div style="min-width:0;">
           <div class="greeting-sal">${greetingFor(state.timeOfDay)}</div>
           <div class="greeting-name">${esc(name)}</div>
@@ -1507,24 +1492,21 @@ function renderToday() {
       </div>
     `}
 
-    <div class="countdown-pill-strip">
-      ${countdowns.length ? countdowns.map(t => {
-        const days = t.dueOffset;
-        const badgeCls = days < 0 ? "overdue" : "";
-        const compactLabel = days < 0 ? `${Math.abs(days)}d late` : days === 0 ? "Today" : days === 1 ? "Tomorrow" : `${days}d left`;
-        return `
-          <button type="button" class="countdown-pill" data-open-task="${t.id}">
-            <span class="countdown-pill-tag ${badgeCls}">${esc(compactLabel)}</span>
-            <span class="countdown-pill-title">${esc(t.title)}</span>
-          </button>
-        `;
-      }).join("") : `
-        <button type="button" class="countdown-pill" id="load-sample-countdowns">
-          <span class="countdown-pill-tag">Load sample</span>
-          <span class="countdown-pill-title">Pin exams & deadlines</span>
-        </button>
-      `}
-    </div>
+    ${countdowns.length ? `
+      <div class="countdown-pill-strip">
+        ${countdowns.map(t => {
+          const days = t.dueOffset;
+          const badgeCls = days < 0 ? "overdue" : "";
+          const compactLabel = days < 0 ? `${Math.abs(days)}d late` : days === 0 ? "Today" : days === 1 ? "Tomorrow" : `${days}d left`;
+          return `
+            <button type="button" class="countdown-pill" data-open-task="${t.id}">
+              <span class="countdown-pill-tag ${badgeCls}">${esc(compactLabel)}</span>
+              <span class="countdown-pill-title">${esc(t.title)}</span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    ` : ""}
 
     ${filteredSubjects.length ? `
       <div class="section-head">${state.activeCategoryFilter ? "Filtered Classes" : "Today's Classes"}</div>
@@ -1795,16 +1777,49 @@ function bindSettingsEvents() {
     render();
     showToast("Settings saved");
   };
-  document.getElementById("settings-replay-ob").onclick = () => {
-    state.introPlayed = false;
-    state.onboardingDone = false;
-    state.onboardingStep = 0;
-    state.route = "tabs";
-    render();
+
+  const avatarInput = document.getElementById("avatar-file-input");
+  const triggerAvatarPick = () => {
+    if (!avatarInput) return;
+    avatarInput.value = "";
+    avatarInput.click();
   };
-  document.getElementById("settings-add-sample-countdowns").onclick = () => {
-    addSampleCountdowns();
-  };
+  const avatarUploadBtn = document.getElementById("settings-avatar-upload");
+  if (avatarUploadBtn) avatarUploadBtn.onclick = triggerAvatarPick;
+  const avatarPreview = document.getElementById("settings-avatar-preview");
+  if (avatarPreview) avatarPreview.onclick = triggerAvatarPick;
+
+  const avatarRemoveBtn = document.getElementById("settings-avatar-remove");
+  if (avatarRemoveBtn) {
+    avatarRemoveBtn.onclick = () => {
+      const nameEl = document.getElementById("settings-name");
+      const semEl = document.getElementById("settings-sem");
+      if (nameEl) state.profile.name = nameEl.value;
+      if (semEl) state.profile.semester = semEl.value;
+      state.profile.avatarDataUrl = "";
+      render();
+      showToast("Profile picture removed");
+    };
+  }
+
+  if (avatarInput) {
+    avatarInput.onchange = async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await resizeAvatarFile(file);
+        const nameEl = document.getElementById("settings-name");
+        const semEl = document.getElementById("settings-sem");
+        if (nameEl) state.profile.name = nameEl.value;
+        if (semEl) state.profile.semester = semEl.value;
+        state.profile.avatarDataUrl = dataUrl;
+        render();
+        showToast("Profile picture updated");
+      } catch (err) {
+        showToast(err && err.message ? err.message : "Could not load image");
+      }
+    };
+  }
 
   document.getElementById("backup-export-full").onclick = () => {
     downloadBackup("full");
@@ -1949,22 +1964,24 @@ function bindMainEvents() {
     notifBtn.addEventListener("click", openNotificationsSheet);
   }
 
+  const openSettings = () => {
+    state.route = "settings";
+    render();
+  };
+
+  const todayAvatarBtn = document.getElementById("today-avatar-btn");
+  if (todayAvatarBtn) {
+    todayAvatarBtn.addEventListener("click", openSettings);
+  }
+
   const settingsBtn = document.getElementById("open-settings");
   if (settingsBtn) {
-    settingsBtn.addEventListener("click", () => {
-      state.route = "settings";
-      render();
-    });
+    settingsBtn.addEventListener("click", openSettings);
   }
 
   const newTaskDetailedBtn = document.getElementById("open-new-task-detailed");
   if (newTaskDetailedBtn) {
     newTaskDetailedBtn.addEventListener("click", () => openDetailedTaskSheet());
-  }
-
-  const loadSampleCountdownsBtn = document.getElementById("load-sample-countdowns");
-  if (loadSampleCountdownsBtn) {
-    loadSampleCountdownsBtn.addEventListener("click", addSampleCountdowns);
   }
 
   document.querySelectorAll("[data-cat-filter]").forEach(card => {

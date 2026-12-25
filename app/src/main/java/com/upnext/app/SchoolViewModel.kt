@@ -1,6 +1,7 @@
 package com.upnext.app
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.upnext.app.data.AppDatabase
@@ -11,6 +12,7 @@ import com.upnext.app.data.BackupImportSummary
 import com.upnext.app.data.BackupPayload
 import com.upnext.app.data.BackupProfile
 import com.upnext.app.data.ClassSession
+import com.upnext.app.data.ProfilePhotoStore
 import com.upnext.app.data.ScheduleEntry
 import com.upnext.app.data.Subject
 import com.upnext.app.data.Task
@@ -132,8 +134,19 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
         prefs.setDarkMode(enabled)
     }
 
-    fun replayOnboarding() {
-        prefs.resetOnboarding()
+    fun updateProfilePhoto(uri: Uri, onDone: (Boolean) -> Unit = {}) = viewModelScope.launch {
+        val saved = ProfilePhotoStore.saveFromUri(getApplication(), uri)
+        if (saved != null) {
+            prefs.setAvatarPath(saved)
+            onDone(true)
+        } else {
+            onDone(false)
+        }
+    }
+
+    fun removeProfilePhoto() = viewModelScope.launch {
+        ProfilePhotoStore.clearAllFiles(getApplication())
+        prefs.setAvatarPath("")
     }
 
     private suspend fun seedExamples(days: Set<Int>) {
@@ -195,34 +208,6 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
         dao.insertTask(Task(subjectId = mathId, title = "Midterm Exam", notes = "Chapters 1 to 4. Bring calculator.", kind = TaskKind.Exam.name, dueEpochDay = todayEpoch + 4, pinned = true))
         dao.insertTask(Task(subjectId = engId, title = "Final Project Defense", notes = "Slides and printed outline ready.", kind = TaskKind.Project.name, dueEpochDay = todayEpoch + 9, pinned = true))
         dao.insertTask(Task(subjectId = histId, title = "Read chapter summary", kind = TaskKind.Note.name, dueEpochDay = todayEpoch + 5))
-    }
-
-    fun seedSampleCountdowns() = viewModelScope.launch {
-        val todayEpoch = LocalDate.now().toEpochDay()
-        val existingSubjects = dao.allSubjectsNow()
-        val firstSub = existingSubjects.getOrNull(0)?.id
-        val secondSub = existingSubjects.getOrNull(1)?.id ?: firstSub
-        dao.insertTask(
-            Task(
-                subjectId = firstSub,
-                title = "Midterm Exam",
-                notes = "Review lecture notes and practice problems.",
-                kind = TaskKind.Exam.name,
-                dueEpochDay = todayEpoch + 4,
-                pinned = true,
-            )
-        )
-        dao.insertTask(
-            Task(
-                subjectId = secondSub,
-                title = "Major Project Defense",
-                notes = "Prepare slides and live demo.",
-                kind = TaskKind.Project.name,
-                dueEpochDay = todayEpoch + 9,
-                pinned = true,
-            )
-        )
-        refreshWidgets()
     }
 
     /* ---------- Subjects ---------- */
@@ -447,6 +432,7 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
         dao.deleteAllTasks()
         dao.deleteAllSessions()
         dao.deleteAllSubjects()
+        ProfilePhotoStore.clearAllFiles(getApplication())
         prefs.clearAll()
         refreshWidgets()
     }
