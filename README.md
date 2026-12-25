@@ -1,106 +1,104 @@
 # Sked Tracker
 
-Offline-first Android school schedule and task planner built with Kotlin, Jetpack Compose, and Room (SQLite). Also includes a standalone HTML/CSS/JavaScript web preview that can be added to an iPhone Home Screen.
+![License: MIT](https://img.shields.io/badge/License-MIT-DCF473?style=flat-square&labelColor=141416)
+![Platform: Android](https://img.shields.io/badge/Android-8.0%2B-DCF473?style=flat-square&labelColor=141416)
+![Offline](https://img.shields.io/badge/Offline-100%25%20Local-DCF473?style=flat-square&labelColor=141416)
+
+Free and open-source, offline-first Android school schedule and task planner built with Kotlin, Jetpack Compose, and Room (SQLite).
 
 Built by **Al-dison Ahadain** (BS Information Systems).
 
-## Try it now
-
-- **Android APK (v1.0.0):** Download from [GitHub Releases](https://github.com/DeezCode-19/sked-tracker/releases/latest)
-- **iPhone & Web App:** Open [Sked Tracker Web Preview](https://deezcode-19.github.io/sked-tracker/) (on iPhone Safari, tap **Share -> Add to Home Screen**)
-- **Intro Video:** [Watch SkedTracker-Intro.mp4](https://deezcode-19.github.io/sked-tracker/SkedTracker-Intro.mp4)
-
-![Sked Tracker Home Screen Widgets](preview/sked-tracker-widgets.jpg)
+![Sked Tracker Showcase](assets/sked-tracker-teaser.png)
 
 ## Why I built this
 
-I wanted a fast class schedule and assignment tracker that works without a backend, account login, or monthly server costs. Everything is stored locally on the phone using SQLite, with a clean monochrome and electric lime UI.
+I wanted a fast, clean class schedule and deadline tracker that works without accounts, ads, internet, or server costs. All data stays locally on your Android phone using SQLite, and every line of source code is open to inspect.
+
+## Download and install (Android)
+
+1. Download the latest signed APK from [GitHub Releases](https://github.com/DeezCode-19/sked-tracker/releases/latest) (`SkedTracker-v1.0.0-release.apk`, ~3.6 MB).
+2. Tap the downloaded APK on your phone.
+3. If Android asks for permission to install from your browser or file manager, allow it once and tap **Install**.
 
 ## Features
 
-- **Today dashboard:** Shows the current class with progress bar, the next class with countdown and linked tasks, compact 1-line pinned exam countdown pills, today's classes, category filters, and tasks due soon.
+- **Upload your COR / Schedule (On-Device OCR):** Pick a screenshot of your COR or school portal timetable. Uses Google Play Services ML Kit on-device text recognition to extract subjects, days, times, and rooms locally with a review screen before importing.
+- **Today dashboard:** Live current class progress bar, electric-lime **Up Next** hero card with countdown and linked tasks, compact 1-line pinned exam countdown pills, today's classes, category filters, and tasks due soon.
 - **Weekly schedule:** Day-by-day timetable with markers on days that have classes.
-- **Upload COR / Schedule Scanner (on-device ML Kit OCR):** Pick a screenshot of a COR or school portal timetable to extract subjects, codes, days, times, and rooms 100% offline via Google Play Services ML Kit, review/edit detected rows, and import them in one tap.
-- **Tasks:** Assignments, quizzes, exams, projects, and notes grouped by due date (Overdue, Today, Tomorrow, This week, Later, No due date). Supports quick-add from the floating navbar, full task creation, and pinning major exams or deadlines to Today.
-- **Subjects and absence tracker:** Manage subjects with code, room, professor, category icon, recurring class times, and per-subject absence limits (log Present, Late, or Absent and see remaining absences).
+- **Tasks:** Assignments, quizzes, exams, projects, and notes grouped by due date (Overdue, Today, Tomorrow, This week, Later, No due date), with a floating frosted-glass navbar quick-add `+` button and full task form.
+- **Subjects and absence tracker:** Manage subjects with code, room, professor, category icon, recurring class times, and customizable per-subject absence limits (`Present`, `Late`, `Absent`).
 - **Automatic local reminders:** Uses Android `AlarmManager` and `BroadcastReceiver` to alert before class (5, 10, 15, or 30 min) and send a daily morning summary of tasks due today. Restores alarms automatically after reboot.
-- **6 home screen widgets:** Native Android `AppWidgetProvider` widgets in `2x1`, `2x2`, `4x2`, and `4x4` sizes.
-- **Offline backup and schedule sharing:** Export or import a full JSON backup, or export a schedule-only JSON file to share class times with blockmates.
-- **Theme and data privacy:** Light and dark mode toggle, plus granular delete options in Settings.
+- **6 native home screen widgets:** Android `AppWidgetProvider` widgets in `2x1`, `2x2`, `4x2`, and `4x4` sizes.
+- **Offline backup and schedule sharing:** Export or import a full JSON backup, or share a schedule-only JSON file with blockmates.
+- **Personalization and privacy:** Custom profile picture upload, light and dark mode toggle, skippable 4-slide walkthrough after onboarding, and granular delete controls in Settings.
 
 ## Database design (Room / SQLite)
 
-The local SQLite database (`upnext.db`, schema v3 with `MIGRATION_2_3`) has four tables defined in `app/src/main/java/com/upnext/app/data/Entities.kt`:
+The local SQLite database (`upnext.db`, schema v3 with `MIGRATION_2_3`) uses four tables in `app/src/main/java/com/upnext/app/data/Entities.kt`:
 
 - `subjects`: Primary key `id`, plus `name`, `code`, `room`, `professor`, `shade`, `category`, and `maxAbsences`.
 - `class_sessions`: Foreign key `subjectId` -> `subjects.id` (`ON DELETE CASCADE`), plus `dayOfWeek`, `startMinute`, and `endMinute`. Deleting a subject removes its class times.
 - `tasks`: Nullable foreign key `subjectId` -> `subjects.id` (`ON DELETE SET NULL`), plus `title`, `notes`, `kind`, `dueEpochDay`, `isDone`, `createdAt`, and `pinned`. Deleting a subject keeps its tasks.
 - `attendance_records`: Foreign key `subjectId` -> `subjects.id` (`ON DELETE CASCADE`), plus `epochDay`, `status` (`Present`, `Late`, `Absent`), `note`, and `createdAt`.
 
-Queries in `SchoolDao.kt` use an `INNER JOIN` for schedule entries and a `LEFT JOIN` for tasks so personal tasks without a subject still load cleanly.
+Queries in `SchoolDao.kt` use an `INNER JOIN` for schedule entries and a `LEFT JOIN` for tasks so personal tasks without a subject still appear.
 
 ## Project structure
 
 ```text
 app/src/main/java/com/upnext/app/
-  MainActivity.kt          App entry point
-  SchoolViewModel.kt       State management, CRUD actions, backup, widget & alarm sync
+  MainActivity.kt          App entry point and edge-to-edge system bar sync
+  SchoolViewModel.kt       StateFlow state, CRUD, backup, OCR import, widget & alarm sync
   data/
     Entities.kt            Room tables (Subject, ClassSession, Task, AttendanceRecord)
     AppDatabase.kt         Room database setup and schema migration (v2 -> v3)
-    SchoolDao.kt           SQLite queries and CRUD methods
-    UserPrefs.kt           SharedPreferences for profile, theme, and reminder settings
+    SchoolDao.kt           SQLite queries and CRUD operations
+    UserPrefs.kt           SharedPreferences for profile, theme, walkthrough, and reminders
+    ProfilePhotoStore.kt   Local EXIF-aware square avatar image storage
     BackupCodec.kt         Pure-Kotlin JSON serializer/parser for backups and shared schedules
-    ScheduleOcrScanner.kt  On-device Google ML Kit OCR wrapper for COR / timetable images
+    ScheduleOcrScanner.kt  On-device Google ML Kit OCR wrapper with ModuleInstall check
   domain/
     UpNext.kt              Logic for current class, next class, and countdown time
     TaskGroups.kt          Groups tasks by due date
     ReminderMath.kt        Calculates next class alarm and daily summary trigger times
     StudyExtras.kt         Countdown sorting and attendance summary helpers
-    ScheduleOcrParser.kt   Bounding-box row reconstructor & COR/schedule text parser
+    ScheduleOcrParser.kt   Tabular COR/timetable parser for days, times, codes, and rooms
   notifications/
     NotificationHelper.kt  Notification channel and builders
     ReminderScheduler.kt   AlarmManager scheduling and boot receiver
   ui/
-    UpNextApp.kt           Navigation graph and floating frosted-glass pill navbar
+    UpNextApp.kt           Stage transitions, navigation graph, and floating pill navbar
     today/                 TodayScreen
     schedule/              ScheduleScreen
     tasks/                 TasksScreen and TaskEditScreen
     subjects/              SubjectsScreen, SubjectDetailScreen, SubjectEditScreen, ScheduleScanScreen
-    settings/              SettingsScreen (theme, profile, backup, privacy, about)
-    onboarding/            IntroScreen and OnboardingScreen
+    settings/              SettingsScreen (theme, profile photo, backup, privacy, about)
+    onboarding/            IntroScreen, OnboardingScreen, WalkthroughScreen
     components/            Reusable cards, rows, quick-add sheet, floating navbar
     theme/                 Colors, AlloVariable typography, category SVG mappings
   widgets/                 6 Android home screen AppWidgetProvider implementations
 
 app/src/test/java/com/upnext/app/
-  UpNextTest.kt            14 JUnit unit tests (schedule, tasks, reminders, backup, attendance, OCR parser)
-
-preview/                   HTML/CSS/JS local web and iPhone PWA version
+  UpNextTest.kt            17 JUnit unit tests (schedule, tasks, reminders, backup, attendance, OCR)
 ```
 
 ## Tech stack
 
-- **Android:** Kotlin, Jetpack Compose, Material 3, Room, Coroutines/StateFlow, Navigation Compose, Google Play Services ML Kit (on-device OCR), Haze (frosted glass blur), R8 release minification
-- **Web preview:** Vanilla HTML, CSS, JavaScript, LocalStorage, Web App Manifest
-- **Testing:** JUnit 4
+- Kotlin, Jetpack Compose, Material 3, Room (SQLite), Coroutines / StateFlow, Navigation Compose
+- Google Play Services ML Kit Text Recognition (on-device OCR)
+- Haze (frosted glass blur), R8 release minification
+- JUnit 4
 
-## How to run
+## Build from source
 
-### Web preview (fastest way to explore in VS Code)
-
-```powershell
-python -m http.server 8080 --directory preview
-```
-
-Open `http://127.0.0.1:8080` in your browser.
-
-### Android app
-
-Open this folder in Android Studio (JDK 17 and Android SDK 35) and click Run, or build from the terminal:
+Open this folder in Android Studio (JDK 17 and Android SDK 35) and click **Run**, or build from the terminal:
 
 ```powershell
 .\gradlew.bat testDebugUnitTest assembleRelease
 ```
 
-The release APK outputs to `app/build/outputs/apk/release/SkedTracker-v1.0.0-release.apk`.
+If no local `keystore.properties` file is present, release builds automatically fall back to debug signing so anyone cloning the repository can build and test right away.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Al-dison Ahadain.
