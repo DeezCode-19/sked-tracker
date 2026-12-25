@@ -1048,11 +1048,25 @@ function renderWalkthrough() {
 }
 
 function bindWalkthroughEvents() {
+  let finishing = false;
   const finish = () => {
-    state.walkthroughDone = true;
-    state.walkthroughStep = 0;
-    state.route = "tabs";
-    render();
+    if (finishing) return;
+    finishing = true;
+    const screen = document.querySelector(".wt-screen");
+    if (screen) {
+      screen.classList.add("wt-exit");
+      setTimeout(() => {
+        state.walkthroughDone = true;
+        state.walkthroughStep = 0;
+        state.route = "tabs";
+        render();
+      }, 240);
+    } else {
+      state.walkthroughDone = true;
+      state.walkthroughStep = 0;
+      state.route = "tabs";
+      render();
+    }
   };
   const skipBtn = document.getElementById("wt-skip");
   if (skipBtn) skipBtn.onclick = finish;

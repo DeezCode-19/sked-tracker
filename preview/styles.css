@@ -2811,6 +2811,11 @@ body {
   justify-content: space-between;
   padding: 14px 20px 26px;
   background: var(--bg);
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wt-screen.wt-exit {
+  opacity: 0;
+  transform: translateY(-16px) scale(0.95);
 }
 .wt-top {
   display: flex;

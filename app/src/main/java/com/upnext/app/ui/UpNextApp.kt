@@ -1,13 +1,17 @@
 package com.upnext.app.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,30 +91,63 @@ private object Routes {
     fun taskEdit(id: Long = 0, subjectId: Long? = null) = "task-edit/$id?subjectId=${subjectId ?: -1}"
 }
 
+private enum class AppStage { Intro, Onboarding, Walkthrough, Main }
+
 @Composable
 fun UpNextApp(vm: SchoolViewModel = viewModel()) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     var introDone by rememberSaveable(profile.onboardingDone) { mutableStateOf(profile.onboardingDone) }
 
-    if (!profile.onboardingDone) {
-        if (!introDone) {
-            IntroScreen(onComplete = { introDone = true })
-        } else {
-            OnboardingScreen(
+    val stage = when {
+        !profile.onboardingDone && !introDone -> AppStage.Intro
+        !profile.onboardingDone -> AppStage.Onboarding
+        !profile.walkthroughDone -> AppStage.Walkthrough
+        else -> AppStage.Main
+    }
+
+    AnimatedContent(
+        targetState = stage,
+        transitionSpec = {
+            when {
+                initialState == AppStage.Walkthrough && targetState == AppStage.Main -> {
+                    (fadeIn(tween(340, delayMillis = 60, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.96f, animationSpec = tween(360, delayMillis = 60, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(360, delayMillis = 60, easing = FastOutSlowInEasing)) { it / 16 }) togetherWith
+                        (fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                            scaleOut(targetScale = 0.95f, animationSpec = tween(260, easing = FastOutSlowInEasing)) +
+                            slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { -it / 18 })
+                }
+                initialState == AppStage.Onboarding && targetState == AppStage.Walkthrough -> {
+                    (fadeIn(tween(300, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 }) togetherWith
+                        (fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 12 })
+                }
+                else -> {
+                    fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(200, easing = FastOutSlowInEasing))
+                }
+            }
+        },
+        label = "appStage",
+    ) { currentStage ->
+        when (currentStage) {
+            AppStage.Intro -> IntroScreen(onComplete = { introDone = true })
+            AppStage.Onboarding -> OnboardingScreen(
                 initialName = profile.name,
                 initialSemester = profile.semester,
                 onFinish = { name, semester, days, loadExamples ->
                     vm.completeOnboarding(name, semester, days, loadExamples)
                 },
             )
+            AppStage.Walkthrough -> WalkthroughScreen(onFinish = { vm.completeWalkthrough() })
+            AppStage.Main -> MainAppShell(vm)
         }
-        return
     }
+}
 
-    if (!profile.walkthroughDone) {
-        WalkthroughScreen(onFinish = { vm.completeWalkthrough() })
-        return
-    }
+@Composable
+private fun MainAppShell(vm: SchoolViewModel) {
 
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
