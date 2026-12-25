@@ -20,6 +20,7 @@ import com.upnext.app.data.TaskEntry
 import com.upnext.app.data.TaskKind
 import com.upnext.app.data.UserPrefs
 import com.upnext.app.data.UserProfile
+import com.upnext.app.domain.ParsedScheduleItem
 import com.upnext.app.domain.TodayState
 import com.upnext.app.domain.UpNext
 import com.upnext.app.notifications.ReminderScheduler
@@ -227,6 +228,48 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteSubject(subject: Subject) = viewModelScope.launch {
         dao.deleteSubject(subject)
         refreshWidgets()
+    }
+
+    fun importScannedSubjects(items: List<ParsedScheduleItem>, onDone: (Int) -> Unit = {}) = viewModelScope.launch {
+        val active = items.filter { it.selected && it.name.isNotBlank() && it.days.isNotEmpty() && it.endMinute > it.startMinute }
+        if (active.isEmpty()) {
+            onDone(0)
+            return@launch
+        }
+
+        val existingCount = dao.subjectCount()
+        val insertedByKey = HashMap<String, Long>()
+        var shadeIdx = existingCount
+
+        for (item in active) {
+            val key = item.code.trim().lowercase().ifEmpty { item.name.trim().lowercase() }
+            val subjectId = insertedByKey.getOrPut(key) {
+                val id = dao.insertSubject(
+                    Subject(
+                        name = item.name.trim(),
+                        code = item.code.trim(),
+                        room = item.room.trim(),
+                        shade = shadeIdx % 6,
+                        category = item.category,
+                    )
+                )
+                shadeIdx++
+                id
+            }
+            dao.insertSessions(
+                item.days.sorted().map { day ->
+                    ClassSession(
+                        subjectId = subjectId,
+                        dayOfWeek = day,
+                        startMinute = item.startMinute,
+                        endMinute = item.endMinute,
+                    )
+                }
+            )
+        }
+
+        refreshWidgets()
+        onDone(insertedByKey.size)
     }
 
     /* ---------- Class sessions ---------- */

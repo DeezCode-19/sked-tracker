@@ -11,7 +11,9 @@ import com.upnext.app.data.Subject
 import com.upnext.app.data.Task
 import com.upnext.app.data.TaskEntry
 import com.upnext.app.data.TaskKind
+import com.upnext.app.domain.OcrLine
 import com.upnext.app.domain.ReminderMath
+import com.upnext.app.domain.ScheduleOcrParser
 import com.upnext.app.domain.StudyExtras
 import com.upnext.app.domain.TaskGroups
 import com.upnext.app.domain.UpNext
@@ -284,5 +286,63 @@ class UpNextTest {
         assertEquals(0, over.remainingAbsences)
         assertTrue(over.nearLimit)
         assertTrue(over.overLimit)
+    }
+
+    @Test
+    fun scheduleOcrParser_reconstructsTabularCorRowsByBoundingBox() {
+        val lines = listOf(
+            // Header row
+            OcrLine("Code", left = 10f, top = 10f, bottom = 30f),
+            OcrLine("Description", left = 120f, top = 10f, bottom = 30f),
+            OcrLine("Schedule", left = 400f, top = 10f, bottom = 30f),
+            // Row 1 (out of x-order to verify left-to-right sorting)
+            OcrLine("Lab 302", left = 650f, top = 52f, bottom = 74f),
+            OcrLine("IS 204", left = 12f, top = 50f, bottom = 72f),
+            OcrLine("MWF 9:00 AM - 10:30 AM", left = 400f, top = 51f, bottom = 73f),
+            OcrLine("Web Development", left = 120f, top = 50f, bottom = 72f),
+            // Row 2
+            OcrLine("IS 208", left = 12f, top = 100f, bottom = 122f),
+            OcrLine("DATABASE SYSTEMS", left = 120f, top = 101f, bottom = 123f),
+            OcrLine("TTh 1:00-2:30 PM", left = 400f, top = 100f, bottom = 122f),
+            OcrLine("Room 204", left = 650f, top = 101f, bottom = 123f),
+        )
+
+        val parsed = ScheduleOcrParser.parseLines(lines)
+        assertEquals(2, parsed.size)
+
+        assertEquals("IS 204", parsed[0].code)
+        assertEquals("Web Development", parsed[0].name)
+        assertEquals("Lab 302", parsed[0].room)
+        assertEquals(setOf(1, 3, 5), parsed[0].days)
+        assertEquals(9 * 60, parsed[0].startMinute)
+        assertEquals(10 * 60 + 30, parsed[0].endMinute)
+        assertEquals("Tech", parsed[0].category)
+
+        assertEquals("IS 208", parsed[1].code)
+        assertEquals("Database Systems", parsed[1].name)
+        assertEquals("Room 204", parsed[1].room)
+        assertEquals(setOf(2, 4), parsed[1].days)
+        assertEquals(13 * 60, parsed[1].startMinute)
+        assertEquals(14 * 60 + 30, parsed[1].endMinute)
+    }
+
+    @Test
+    fun scheduleOcrParser_handlesStackedMultiLineAndInferredMeridiem() {
+        val raw = """
+            MATH 101 Discrete Mathematics
+            Mon/Wed 11:00 - 12:30 PM
+            Rm. 305
+        """.trimIndent()
+
+        val parsed = ScheduleOcrParser.parseRawText(raw)
+        assertEquals(1, parsed.size)
+        val item = parsed.first()
+        assertEquals("MATH 101", item.code)
+        assertEquals("Discrete Mathematics", item.name)
+        assertEquals(setOf(1, 3), item.days)
+        assertEquals(11 * 60, item.startMinute)
+        assertEquals(12 * 60 + 30, item.endMinute)
+        assertEquals("Rm. 305", item.room)
+        assertEquals("Math", item.category)
     }
 }

@@ -42,6 +42,7 @@ import com.upnext.app.ui.onboarding.IntroScreen
 import com.upnext.app.ui.onboarding.OnboardingScreen
 import com.upnext.app.ui.schedule.ScheduleScreen
 import com.upnext.app.ui.settings.SettingsScreen
+import com.upnext.app.ui.subjects.ScheduleScanScreen
 import com.upnext.app.ui.subjects.SubjectDetailScreen
 import com.upnext.app.ui.subjects.SubjectEditScreen
 import com.upnext.app.ui.subjects.SubjectsScreen
@@ -73,6 +74,7 @@ private val RightTabs = listOf(
 
 private object Routes {
     const val SETTINGS = "settings"
+    const val SCHEDULE_SCAN = "schedule-scan"
 
     const val SUBJECT = "subject/{id}"
     fun subject(id: Long) = "subject/$id"
@@ -116,8 +118,9 @@ fun UpNextApp(vm: SchoolViewModel = viewModel()) {
     val openSubject: (Long) -> Unit = { nav.navigate(Routes.subject(it)) }
     val openTask: (Long) -> Unit = { nav.navigate(Routes.taskEdit(it)) }
     val addSubject: () -> Unit = { nav.navigate(Routes.subjectEdit()) }
+    val openScanSchedule: () -> Unit = { nav.navigate(Routes.SCHEDULE_SCAN) }
     val openSettings: () -> Unit = { nav.navigate(Routes.SETTINGS) }
-    val modalRoutes = setOf(Routes.SUBJECT_EDIT, Routes.TASK_EDIT)
+    val modalRoutes = setOf(Routes.SUBJECT_EDIT, Routes.TASK_EDIT, Routes.SCHEDULE_SCAN)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -213,13 +216,25 @@ fun UpNextApp(vm: SchoolViewModel = viewModel()) {
                     )
                 }
                 composable(TabRoutes.SCHEDULE) {
-                    ScheduleScreen(vm, onOpenSubject = openSubject)
+                    ScheduleScreen(vm, onOpenSubject = openSubject, onScanSchedule = openScanSchedule)
                 }
                 composable(TabRoutes.TASKS) {
                     TasksScreen(vm, onOpenTask = openTask, onAddTask = { nav.navigate(Routes.taskEdit()) })
                 }
                 composable(TabRoutes.SUBJECTS) {
-                    SubjectsScreen(vm, onOpenSubject = openSubject, onAddSubject = addSubject)
+                    SubjectsScreen(vm, onOpenSubject = openSubject, onAddSubject = addSubject, onScanSchedule = openScanSchedule)
+                }
+                composable(Routes.SCHEDULE_SCAN) {
+                    ScheduleScanScreen(
+                        vm = vm,
+                        onBack = { nav.popBackStack() },
+                        onImported = { count ->
+                            nav.popBackStack()
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Imported $count ${if (count == 1) "subject" else "subjects"} from schedule")
+                            }
+                        },
+                    )
                 }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(vm = vm, onBack = { nav.popBackStack() })

@@ -1,6 +1,7 @@
 package com.upnext.app.ui.subjects
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,9 +40,15 @@ import com.upnext.app.ui.scheduleSummary
 import com.upnext.app.ui.theme.LimeAccent
 import com.upnext.app.ui.theme.LimeInk
 import com.upnext.app.ui.theme.SubjectCategory
+import com.upnext.app.ui.theme.card
 
 @Composable
-fun SubjectsScreen(vm: SchoolViewModel, onOpenSubject: (Long) -> Unit, onAddSubject: () -> Unit) {
+fun SubjectsScreen(
+    vm: SchoolViewModel,
+    onOpenSubject: (Long) -> Unit,
+    onAddSubject: () -> Unit,
+    onScanSchedule: () -> Unit = {},
+) {
     val subjects by vm.subjects.collectAsStateWithLifecycle()
     val schedule by vm.schedule.collectAsStateWithLifecycle()
     val attendance by vm.attendance.collectAsStateWithLifecycle()
@@ -65,22 +72,35 @@ fun SubjectsScreen(vm: SchoolViewModel, onOpenSubject: (Long) -> Unit, onAddSubj
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                Row(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(LimeAccent)
-                        .clickable(onClick = onAddSubject)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = null,
-                        tint = LimeInk,
-                        modifier = Modifier.size(16.dp),
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Upload COR",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.card)
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                            .clickable(onClick = onScanSchedule)
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
                     )
-                    Spacer(Modifier.width(5.dp))
-                    Text("Add Subject", style = MaterialTheme.typography.labelLarge, color = LimeInk)
+                    Row(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(LimeAccent)
+                            .clickable(onClick = onAddSubject)
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = LimeInk,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text("Add", style = MaterialTheme.typography.labelLarge, color = LimeInk)
+                    }
                 }
             }
         }

@@ -20,6 +20,7 @@ I wanted a fast class schedule and assignment tracker that works without a backe
 
 - **Today dashboard:** Shows the current class with progress bar, the next class with countdown and linked tasks, compact 1-line pinned exam countdown pills, today's classes, category filters, and tasks due soon.
 - **Weekly schedule:** Day-by-day timetable with markers on days that have classes.
+- **Upload COR / Schedule Scanner (on-device ML Kit OCR):** Pick a screenshot of a COR or school portal timetable to extract subjects, codes, days, times, and rooms 100% offline via Google Play Services ML Kit, review/edit detected rows, and import them in one tap.
 - **Tasks:** Assignments, quizzes, exams, projects, and notes grouped by due date (Overdue, Today, Tomorrow, This week, Later, No due date). Supports quick-add from the floating navbar, full task creation, and pinning major exams or deadlines to Today.
 - **Subjects and absence tracker:** Manage subjects with code, room, professor, category icon, recurring class times, and per-subject absence limits (log Present, Late, or Absent and see remaining absences).
 - **Automatic local reminders:** Uses Android `AlarmManager` and `BroadcastReceiver` to alert before class (5, 10, 15, or 30 min) and send a daily morning summary of tasks due today. Restores alarms automatically after reboot.
@@ -50,11 +51,13 @@ app/src/main/java/com/upnext/app/
     SchoolDao.kt           SQLite queries and CRUD methods
     UserPrefs.kt           SharedPreferences for profile, theme, and reminder settings
     BackupCodec.kt         Pure-Kotlin JSON serializer/parser for backups and shared schedules
+    ScheduleOcrScanner.kt  On-device Google ML Kit OCR wrapper for COR / timetable images
   domain/
     UpNext.kt              Logic for current class, next class, and countdown time
     TaskGroups.kt          Groups tasks by due date
     ReminderMath.kt        Calculates next class alarm and daily summary trigger times
     StudyExtras.kt         Countdown sorting and attendance summary helpers
+    ScheduleOcrParser.kt   Bounding-box row reconstructor & COR/schedule text parser
   notifications/
     NotificationHelper.kt  Notification channel and builders
     ReminderScheduler.kt   AlarmManager scheduling and boot receiver
@@ -63,7 +66,7 @@ app/src/main/java/com/upnext/app/
     today/                 TodayScreen
     schedule/              ScheduleScreen
     tasks/                 TasksScreen and TaskEditScreen
-    subjects/              SubjectsScreen, SubjectDetailScreen, SubjectEditScreen
+    subjects/              SubjectsScreen, SubjectDetailScreen, SubjectEditScreen, ScheduleScanScreen
     settings/              SettingsScreen (theme, profile, backup, privacy, about)
     onboarding/            IntroScreen and OnboardingScreen
     components/            Reusable cards, rows, quick-add sheet, floating navbar
@@ -71,14 +74,14 @@ app/src/main/java/com/upnext/app/
   widgets/                 6 Android home screen AppWidgetProvider implementations
 
 app/src/test/java/com/upnext/app/
-  UpNextTest.kt            12 JUnit unit tests (schedule, tasks, reminders, backup, attendance)
+  UpNextTest.kt            14 JUnit unit tests (schedule, tasks, reminders, backup, attendance, OCR parser)
 
 preview/                   HTML/CSS/JS local web and iPhone PWA version
 ```
 
 ## Tech stack
 
-- **Android:** Kotlin, Jetpack Compose, Material 3, Room, Coroutines/StateFlow, Navigation Compose, Haze (frosted glass blur), R8 release minification
+- **Android:** Kotlin, Jetpack Compose, Material 3, Room, Coroutines/StateFlow, Navigation Compose, Google Play Services ML Kit (on-device OCR), Haze (frosted glass blur), R8 release minification
 - **Web preview:** Vanilla HTML, CSS, JavaScript, LocalStorage, Web App Manifest
 - **Testing:** JUnit 4
 

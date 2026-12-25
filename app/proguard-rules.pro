@@ -6,3 +6,6 @@
 # Keep Android AppWidgetProviders and BroadcastReceivers referenced from AndroidManifest.xml
 -keep class com.upnext.app.widgets.** { *; }
 -keep class com.upnext.app.notifications.** { *; }
+
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.**
