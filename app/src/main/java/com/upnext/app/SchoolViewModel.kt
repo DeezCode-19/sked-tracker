@@ -2,6 +2,7 @@ package com.upnext.app
 
 import android.app.Application
 import android.net.Uri
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.upnext.app.data.AppDatabase
@@ -24,6 +25,7 @@ import com.upnext.app.domain.ParsedScheduleItem
 import com.upnext.app.domain.TodayState
 import com.upnext.app.domain.UpNext
 import com.upnext.app.notifications.ReminderScheduler
+import com.upnext.app.ui.theme.SHADE_COUNT
 import com.upnext.app.ui.theme.SubjectCategory
 import com.upnext.app.widgets.WidgetHelper
 import kotlinx.coroutines.delay
@@ -254,7 +256,7 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
                         name = item.name.trim(),
                         code = item.code.trim(),
                         room = item.room.trim(),
-                        shade = shadeIdx % 6,
+                        shade = shadeIdx % SHADE_COUNT,
                         category = item.category,
                     )
                 )
@@ -428,20 +430,22 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
                 dao.insertAttendance(record.copy(id = 0, subjectId = mappedSubjectId))
                 importedAttendance++
             }
-            parsed.profile?.let { bp ->
-                val current = prefs.profile.value
-                prefs.save(
-                    current.copy(
-                        name = bp.name,
-                        semester = bp.semester,
-                        schoolDays = bp.schoolDays,
-                        darkMode = bp.darkMode,
-                        classReminderMinutes = bp.classReminderMinutes,
-                        dailySummaryHour = bp.dailySummaryHour,
-                        onboardingDone = true,
-                        walkthroughDone = true,
+            if (replaceExisting) {
+                parsed.profile?.let { bp ->
+                    val current = prefs.profile.value
+                    prefs.save(
+                        current.copy(
+                            name = bp.name,
+                            semester = bp.semester,
+                            schoolDays = bp.schoolDays,
+                            darkMode = bp.darkMode,
+                            classReminderMinutes = bp.classReminderMinutes,
+                            dailySummaryHour = bp.dailySummaryHour,
+                            onboardingDone = true,
+                            walkthroughDone = true,
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -483,6 +487,8 @@ class SchoolViewModel(app: Application) : AndroidViewModel(app) {
         dao.deleteAllSubjects()
         ProfilePhotoStore.clearAllFiles(getApplication())
         prefs.clearAll()
+        _readNotificationIds.value = emptySet()
+        NotificationManagerCompat.from(getApplication()).cancelAll()
         refreshWidgets()
     }
 }

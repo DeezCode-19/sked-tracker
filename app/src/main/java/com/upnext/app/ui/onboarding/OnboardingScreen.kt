@@ -1,5 +1,6 @@
 package com.upnext.app.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -75,6 +76,8 @@ fun OnboardingScreen(
     var semester by rememberSaveable { mutableStateOf(initialSemester) }
     var schoolDays by rememberSaveable { mutableStateOf(listOf(1, 2, 3, 4, 5)) }
     var loadExamples by rememberSaveable { mutableStateOf(true) }
+
+    BackHandler(enabled = step > 0) { step -= 1 }
 
     val (salutation, previewName) = greetingText(LocalDateTime.now(), name.ifBlank { "Al-dison Ahadain" })
 

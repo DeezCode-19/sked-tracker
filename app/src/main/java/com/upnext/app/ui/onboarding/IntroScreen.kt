@@ -112,7 +112,7 @@ fun IntroScreen(onComplete: () -> Unit) {
         subtitle.animateTo(1f, tween(500, easing = AppleExpoOut))
 
         delay(620)
-        exitAlpha.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
+        exitAlpha.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
         onComplete()
     }
 
@@ -127,7 +127,6 @@ fun IntroScreen(onComplete: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(bg)
-            .graphicsLayer { alpha = exitAlpha.value }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -138,7 +137,14 @@ fun IntroScreen(onComplete: () -> Unit) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 28.dp),
+            modifier = Modifier
+                .padding(horizontal = 28.dp)
+                .graphicsLayer {
+                    alpha = exitAlpha.value
+                    val s = 0.96f + 0.04f * exitAlpha.value
+                    scaleX = s
+                    scaleY = s
+                },
         ) {
             // Fixed layout slot so icon morphing never shifts the wordmark below
             Box(

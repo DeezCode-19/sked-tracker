@@ -17,6 +17,7 @@ import com.upnext.app.domain.ScheduleOcrParser
 import com.upnext.app.domain.StudyExtras
 import com.upnext.app.domain.TaskGroups
 import com.upnext.app.domain.UpNext
+import com.upnext.app.ui.theme.SubjectCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -344,5 +345,54 @@ class UpNextTest {
         assertEquals(12 * 60 + 30, item.endMinute)
         assertEquals("Rm. 305", item.room)
         assertEquals("Math", item.category)
+    }
+
+    @Test
+    fun backupCodec_rejectsOutOfRangeSessionMinutes() {
+        val payload = BackupPayload(
+            mode = "schedule",
+            exportedAt = 1_700_000_000_000L,
+            subjects = listOf(
+                Subject(id = 1L, name = "Math", code = "MATH 101"),
+            ),
+            sessions = listOf(
+                ClassSession(subjectId = 1L, dayOfWeek = 1, startMinute = -10, endMinute = 60),
+                ClassSession(subjectId = 1L, dayOfWeek = 2, startMinute = 1380, endMinute = 1440),
+                ClassSession(subjectId = 1L, dayOfWeek = 3, startMinute = 9 * 60, endMinute = 10 * 60 + 30),
+            ),
+        )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(payload)).getOrThrow()
+
+        assertEquals(1, decoded.sessions.size)
+        assertEquals(3, decoded.sessions.first().dayOfWeek)
+        assertEquals(9 * 60, decoded.sessions.first().startMinute)
+        assertEquals(10 * 60 + 30, decoded.sessions.first().endMinute)
+    }
+
+    @Test
+    fun scheduleOcrParser_handlesEveningOmittedEndMeridiemAndHealthCategory() {
+        val parsed = ScheduleOcrParser.parseRawText("PE 2 PATHFIT | TTh 5:30 PM - 7:00 | Gym")
+        assertEquals(1, parsed.size)
+        val item = parsed.first()
+        assertEquals("PE 2", item.code)
+        assertTrue(item.name.equals("PATHFIT", ignoreCase = true))
+        assertEquals(setOf(2, 4), item.days)
+        assertEquals(17 * 60 + 30, item.startMinute)
+        assertEquals(19 * 60, item.endMinute)
+        assertEquals("Gym", item.room)
+        assertEquals("Health", item.category)
+    }
+
+    @Test
+    fun subjectCategory_fromMapsLegacyAndCaseInsensitiveNames() {
+        assertEquals(SubjectCategory.Tech, SubjectCategory.from("code"))
+        assertEquals(SubjectCategory.Tech, SubjectCategory.from("database"))
+        assertEquals(SubjectCategory.Math, SubjectCategory.from("analytics"))
+        assertEquals(SubjectCategory.Arts, SubjectCategory.from("design"))
+        assertEquals(SubjectCategory.Languages, SubjectCategory.from("book"))
+        assertEquals(SubjectCategory.Science, SubjectCategory.from("lab"))
+        assertEquals(SubjectCategory.Health, SubjectCategory.from("health"))
+        assertEquals(SubjectCategory.General, SubjectCategory.from("unknown"))
     }
 }

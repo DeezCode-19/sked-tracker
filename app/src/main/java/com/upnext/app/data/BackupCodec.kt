@@ -158,7 +158,7 @@ object BackupCodec {
             val day = (m["dayOfWeek"] as? Number)?.toInt() ?: return@mapNotNull null
             val start = (m["startMinute"] as? Number)?.toInt() ?: return@mapNotNull null
             val end = (m["endMinute"] as? Number)?.toInt() ?: return@mapNotNull null
-            if (day !in 1..7 || end <= start) return@mapNotNull null
+            if (day !in 1..7 || start !in 0..1438 || end !in 1..1439 || end <= start) return@mapNotNull null
             ClassSession(subjectId = subjectId, dayOfWeek = day, startMinute = start, endMinute = end)
         }
 

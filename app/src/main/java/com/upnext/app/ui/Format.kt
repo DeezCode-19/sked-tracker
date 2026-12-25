@@ -33,8 +33,10 @@ fun initialsOf(name: String): String {
     }
 }
 
-fun formatTime(minuteOfDay: Int): String =
-    LocalTime.of(minuteOfDay / 60, minuteOfDay % 60).format(timeFormatter)
+fun formatTime(minuteOfDay: Int): String {
+    val safe = minuteOfDay.coerceIn(0, 1439)
+    return LocalTime.of(safe / 60, safe % 60).format(timeFormatter)
+}
 
 fun formatRange(start: Int, end: Int): String = "${formatTime(start)} - ${formatTime(end)}"
 

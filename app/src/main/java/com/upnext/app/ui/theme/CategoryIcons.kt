@@ -24,6 +24,7 @@ enum class SubjectCategory(val label: String, @DrawableRes val iconRes: Int, val
                     "design" -> Arts
                     "book" -> Languages
                     "lab" -> Science
+                    "pe", "health", "pe & health" -> Health
                     else -> General
                 }
     }

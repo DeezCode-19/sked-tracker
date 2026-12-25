@@ -1,8 +1,10 @@
 package com.upnext.app.ui.today
 
 import android.Manifest
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,10 +19,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +68,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.upnext.app.R
 import com.upnext.app.SchoolViewModel
@@ -140,12 +149,13 @@ fun TodayScreen(
     }
 
     val filteredTodays = remember(state.todaysClasses, activeCategory) {
-        if (activeCategory == null) state.todaysClasses else state.todaysClasses.filter { it.category == activeCategory?.name }
+        if (activeCategory == null) state.todaysClasses else state.todaysClasses.filter { SubjectCategory.from(it.category) == activeCategory }
     }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 112.dp),
+        contentPadding = PaddingValues(bottom = 104.dp + navBottom),
     ) {
         // Greeting header with avatar, time-of-day salutation, and action buttons
         item(key = "greeting") {
@@ -426,17 +436,53 @@ private fun NotificationsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val isDark = LocalDarkTheme.current
     val unreadCount = alerts.count { it.id !in readIds }
 
+    var hasPerm by remember { mutableStateOf(NotificationHelper.hasSystemPermission(context)) }
+    var permissionDenied by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasPerm = NotificationHelper.hasSystemPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) {}
+    ) { granted ->
+        hasPerm = granted
+        if (!granted) {
+            permissionDenied = true
+            onToggleEnabled(false)
+        }
+    }
+
+    fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun requestOrOpenSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionDenied) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openNotificationSettings()
+        }
+    }
 
     fun handleToggle(enable: Boolean) {
         onToggleEnabled(enable)
-        if (enable && !NotificationHelper.hasSystemPermission(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (enable && !NotificationHelper.hasSystemPermission(context)) {
+            requestOrOpenSettings()
         }
     }
 
@@ -515,6 +561,37 @@ private fun NotificationsSheet(
                         uncheckedTrackColor = if (isDark) Color(0xFF3A3A42) else Color(0xFFD4D4D8),
                     ),
                 )
+            }
+
+            if (notificationsEnabled && !hasPerm) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Allow notifications in Android settings to receive reminders",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Allow",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LimeInk,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(LimeAccent)
+                            .clickable { requestOrOpenSettings() }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
             }
 
             if (notificationsEnabled) {

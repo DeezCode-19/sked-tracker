@@ -78,6 +78,7 @@ fun SubjectEditScreen(
     var category by rememberSaveable { mutableStateOf(SubjectCategory.Math.name) }
     var maxAbsences by rememberSaveable { mutableIntStateOf(5) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(subjectId) {
         if (!isNew) {
@@ -96,9 +97,11 @@ fun SubjectEditScreen(
         }
     }
 
-    val canSave = name.isNotBlank() && (isNew || original != null)
+    val canSave = name.isNotBlank() && (isNew || original != null) && !saving
 
     fun save() {
+        if (saving) return
+        saving = true
         val base = original ?: Subject(name = "")
         val updated = base.copy(
             name = name.trim(),

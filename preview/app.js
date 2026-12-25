@@ -219,7 +219,9 @@ function loadState() {
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (_) {}
 }
 
 function applyTheme() {
@@ -293,12 +295,14 @@ function countdownBadgeInfo(offset) {
 
 function getCountdownTasks() {
   return state.tasks
-    .filter(t => !t.done && (t.pinned || t.kind === "exam"))
-    .sort((a, b) => {
-      const da = a.dueOffset === null || a.dueOffset === undefined ? 99999 : a.dueOffset;
-      const db = b.dueOffset === null || b.dueOffset === undefined ? 99999 : b.dueOffset;
-      return da - db || a.id - b.id;
-    });
+    .filter(
+      t =>
+        !t.done &&
+        (t.pinned || t.kind === "exam") &&
+        t.dueOffset !== null &&
+        t.dueOffset !== undefined
+    )
+    .sort((a, b) => a.dueOffset - b.dueOffset || a.id - b.id);
 }
 
 function getSubjectAttendance(subjectId) {
@@ -682,6 +686,7 @@ function applyBackupImport(parsed, strategy) {
 
   state.onboardingDone = true;
   state.introPlayed = true;
+  state.walkthroughDone = true;
   saveState();
   render();
 
@@ -900,14 +905,26 @@ function render() {
   syncFloatingNav(showNav);
 
   if (screenKey === "intro") {
+    let introDone = false;
     const finishIntro = () => {
+      if (introDone) return;
+      introDone = true;
       clearTimeout(introTimer);
-      state.introPlayed = true;
-      render();
+      const el = document.getElementById("intro-screen");
+      if (el) {
+        el.classList.add("intro-leaving");
+        setTimeout(() => {
+          state.introPlayed = true;
+          render();
+        }, 230);
+      } else {
+        state.introPlayed = true;
+        render();
+      }
     };
     const introEl = document.getElementById("intro-screen");
     if (introEl) introEl.onclick = finishIntro;
-    introTimer = setTimeout(finishIntro, 2750);
+    introTimer = setTimeout(finishIntro, 2400);
   } else if (screenKey.startsWith("onboarding-")) {
     bindOnboardingEvents();
   } else if (screenKey.startsWith("walkthrough-")) {
@@ -1921,6 +1938,10 @@ function bindSettingsEvents() {
     render();
   };
   document.getElementById("settings-dark-toggle").onclick = () => {
+    const nameEl = document.getElementById("settings-name");
+    const semEl = document.getElementById("settings-sem");
+    if (nameEl && nameEl.value.trim()) state.profile.name = nameEl.value.trim();
+    if (semEl && semEl.value.trim()) state.profile.semester = semEl.value.trim();
     state.darkMode = !state.darkMode;
     render();
   };
@@ -3000,7 +3021,9 @@ function openImportPreviewSheet(parsed, fileName) {
 /* ---------- Studio Controls ---------- */
 
 function ensureReadyForStudioJump() {
+  closeSheet();
   state.introPlayed = true;
+  state.walkthroughDone = true;
   if (!state.onboardingDone) {
     state.onboardingDone = true;
     if (!state.profile.name) state.profile.name = "AL-DISON";

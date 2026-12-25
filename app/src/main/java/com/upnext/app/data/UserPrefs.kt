@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class UserProfile(
     val name: String = "",
-    val semester: String = "Grade / Term",
+    val semester: String = "School Year 2026",
     val schoolDays: Set<Int> = setOf(1, 2, 3, 4, 5),
     val onboardingDone: Boolean = false,
     val walkthroughDone: Boolean = false,

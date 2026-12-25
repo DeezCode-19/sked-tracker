@@ -88,6 +88,7 @@ fun TaskEditScreen(taskId: Long, presetSubjectId: Long?, vm: SchoolViewModel, on
 
     var subjectMenuOpen by remember { mutableStateOf(false) }
     var datePickerOpen by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(taskId) {
         if (!isNew) {
@@ -106,9 +107,11 @@ fun TaskEditScreen(taskId: Long, presetSubjectId: Long?, vm: SchoolViewModel, on
         }
     }
 
-    val canSave = title.isNotBlank() && (isNew || original != null)
+    val canSave = title.isNotBlank() && (isNew || original != null) && !saving
 
     fun save() {
+        if (saving) return
+        saving = true
         val base = original ?: Task(title = "")
         vm.saveTask(
             base.copy(

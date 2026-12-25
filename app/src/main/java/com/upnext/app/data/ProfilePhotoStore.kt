@@ -40,48 +40,60 @@ object ProfilePhotoStore {
                 BitmapFactory.decodeStream(it, null, decodeOpts)
             } ?: return@runCatching null
 
-            // 2. Apply EXIF orientation if present
-            val rotation = resolver.openInputStream(uri)?.use { stream ->
-                when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
+            var oriented: Bitmap? = null
+            var cropped: Bitmap? = null
+            var scaled: Bitmap? = null
+            try {
+                // 2. Apply EXIF orientation if present
+                val rotation = runCatching {
+                    resolver.openInputStream(uri)?.use { stream ->
+                        when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                    } ?: 0f
+                }.getOrDefault(0f)
+
+                val orientedBitmap = if (rotation != 0f) {
+                    val matrix = Matrix().apply { postRotate(rotation) }
+                    Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                } else {
+                    raw
                 }
-            } ?: 0f
+                oriented = orientedBitmap
+                if (orientedBitmap !== raw && !raw.isRecycled) raw.recycle()
 
-            val oriented = if (rotation != 0f) {
-                val matrix = Matrix().apply { postRotate(rotation) }
-                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
-                    if (it !== raw) raw.recycle()
+                // 3. Center-crop square and scale cleanly to 512x512
+                val sq = min(orientedBitmap.width, orientedBitmap.height)
+                val left = (orientedBitmap.width - sq) / 2
+                val top = (orientedBitmap.height - sq) / 2
+                val croppedBitmap = Bitmap.createBitmap(orientedBitmap, left, top, sq, sq)
+                cropped = croppedBitmap
+                if (croppedBitmap !== orientedBitmap && !orientedBitmap.isRecycled) orientedBitmap.recycle()
+
+                val scaledBitmap = if (sq != TARGET_SIZE) {
+                    Bitmap.createScaledBitmap(croppedBitmap, TARGET_SIZE, TARGET_SIZE, true)
+                } else {
+                    croppedBitmap
                 }
-            } else {
-                raw
-            }
+                scaled = scaledBitmap
+                if (scaledBitmap !== croppedBitmap && !croppedBitmap.isRecycled) croppedBitmap.recycle()
 
-            // 3. Center-crop square and scale cleanly to 512x512
-            val sq = min(oriented.width, oriented.height)
-            val left = (oriented.width - sq) / 2
-            val top = (oriented.height - sq) / 2
-            val cropped = Bitmap.createBitmap(oriented, left, top, sq, sq)
-            if (cropped !== oriented) oriented.recycle()
-
-            val scaled = if (sq != TARGET_SIZE) {
-                Bitmap.createScaledBitmap(cropped, TARGET_SIZE, TARGET_SIZE, true).also {
-                    if (it !== cropped) cropped.recycle()
+                // 4. Delete old avatar files and write a fresh timestamped JPEG (busts Compose remember keys cleanly)
+                clearAllFiles(context)
+                val outFile = File(context.filesDir, "${FILE_PREFIX}${System.currentTimeMillis()}.jpg")
+                FileOutputStream(outFile).use { out ->
+                    scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
                 }
-            } else {
-                cropped
+                outFile.absolutePath
+            } finally {
+                if (scaled != null && !scaled.isRecycled) scaled.recycle()
+                if (cropped != null && !cropped.isRecycled) cropped.recycle()
+                if (oriented != null && !oriented.isRecycled) oriented.recycle()
+                if (!raw.isRecycled) raw.recycle()
             }
-
-            // 4. Delete old avatar files and write a fresh timestamped JPEG (busts Compose remember keys cleanly)
-            clearAllFiles(context)
-            val outFile = File(context.filesDir, "${FILE_PREFIX}${System.currentTimeMillis()}.jpg")
-            FileOutputStream(outFile).use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
-            }
-            scaled.recycle()
-            outFile.absolutePath
         }.getOrNull()
     }
 

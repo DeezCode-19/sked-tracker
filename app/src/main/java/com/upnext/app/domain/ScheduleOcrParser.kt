@@ -190,7 +190,7 @@ object ScheduleOcrParser {
 
         if (sm !in 0..59 || em !in 0..59 || sh !in 0..23 || eh !in 0..23) return null
 
-        val resolvedEnd = to24Hour(eh, eMer, fallbackSchoolHour = true)
+        var resolvedEnd = to24Hour(eh, eMer, fallbackSchoolHour = true)
         val resolvedStart = when {
             sMer != null -> to24Hour(sh, sMer, fallbackSchoolHour = false)
             eMer != null -> {
@@ -202,6 +202,10 @@ object ScheduleOcrParser {
                 else to24Hour(sh, if (eMer == "PM") "AM" else "PM", fallbackSchoolHour = false)
             }
             else -> to24Hour(sh, null, fallbackSchoolHour = true)
+        }
+
+        if (eMer == null && resolvedEnd <= resolvedStart && resolvedEnd < 12 && eh in 1..11) {
+            resolvedEnd += 12
         }
 
         val startMinute = resolvedStart * 60 + sm
@@ -344,7 +348,7 @@ object ScheduleOcrParser {
             Regex("""\b(hist|soc|pol|econ|rizal|ethic|phil|psych|contemp)\b""").containsMatchIn(text) -> "Social"
             Regex("""\b(art|design|hci|ui|ux|media|music|draw|graph)\b""").containsMatchIn(text) -> "Arts"
             Regex("""\b(web|data|prog|comp|net|soft|algo|sys|info|code|dbms|is|it|cs)\b""").containsMatchIn(text) -> "Tech"
-            Regex("""\b(pe|pathfit|health|sport|fitness|nstp)\b""").containsMatchIn(text) -> "PE"
+            Regex("""\b(pe|pathfit|health|sport|fitness|nstp)\b""").containsMatchIn(text) -> "Health"
             else -> "General"
         }
     }

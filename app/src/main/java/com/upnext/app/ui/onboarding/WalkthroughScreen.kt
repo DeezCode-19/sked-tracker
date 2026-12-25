@@ -1,5 +1,6 @@
 package com.upnext.app.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -87,6 +88,10 @@ fun WalkthroughScreen(onFinish: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { Pages.size })
     val scope = rememberCoroutineScope()
     val isLast = pagerState.currentPage == Pages.lastIndex
+
+    BackHandler(enabled = pagerState.currentPage > 0) {
+        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+    }
 
     Column(
         Modifier

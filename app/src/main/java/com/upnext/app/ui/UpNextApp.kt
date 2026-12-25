@@ -1,5 +1,9 @@
 package com.upnext.app.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -12,14 +16,18 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -39,6 +49,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.upnext.app.R
 import com.upnext.app.SchoolViewModel
+import com.upnext.app.notifications.NotificationHelper
+import com.upnext.app.notifications.ReminderScheduler
 import com.upnext.app.ui.components.FloatingPillNavBar
 import com.upnext.app.ui.components.FloatingTabItem
 import com.upnext.app.ui.components.QuickAddTaskSheet
@@ -105,49 +117,83 @@ fun UpNextApp(vm: SchoolViewModel = viewModel()) {
         else -> AppStage.Main
     }
 
-    AnimatedContent(
-        targetState = stage,
-        transitionSpec = {
-            when {
-                initialState == AppStage.Walkthrough && targetState == AppStage.Main -> {
-                    (fadeIn(tween(340, delayMillis = 60, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.96f, animationSpec = tween(360, delayMillis = 60, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(360, delayMillis = 60, easing = FastOutSlowInEasing)) { it / 16 }) togetherWith
-                        (fadeOut(tween(240, easing = FastOutSlowInEasing)) +
-                            scaleOut(targetScale = 0.95f, animationSpec = tween(260, easing = FastOutSlowInEasing)) +
-                            slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { -it / 18 })
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        AnimatedContent(
+            targetState = stage,
+            transitionSpec = {
+                when {
+                    initialState == AppStage.Intro && targetState == AppStage.Onboarding -> {
+                        (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 24 }) togetherWith
+                            fadeOut(tween(140, easing = FastOutSlowInEasing))
+                    }
+                    initialState == AppStage.Walkthrough && targetState == AppStage.Main -> {
+                        (fadeIn(tween(340, delayMillis = 60, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(360, delayMillis = 60, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(360, delayMillis = 60, easing = FastOutSlowInEasing)) { it / 16 }) togetherWith
+                            (fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 0.95f, animationSpec = tween(260, easing = FastOutSlowInEasing)) +
+                                slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { -it / 18 })
+                    }
+                    initialState == AppStage.Onboarding && targetState == AppStage.Walkthrough -> {
+                        (fadeIn(tween(300, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 }) togetherWith
+                            (fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 12 })
+                    }
+                    else -> {
+                        fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(200, easing = FastOutSlowInEasing))
+                    }
                 }
-                initialState == AppStage.Onboarding && targetState == AppStage.Walkthrough -> {
-                    (fadeIn(tween(300, easing = FastOutSlowInEasing)) +
-                        slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 10 }) togetherWith
-                        (fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 12 })
-                }
-                else -> {
-                    fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith
-                        fadeOut(tween(200, easing = FastOutSlowInEasing))
-                }
+            },
+            label = "appStage",
+        ) { currentStage ->
+            when (currentStage) {
+                AppStage.Intro -> IntroScreen(onComplete = { introDone = true })
+                AppStage.Onboarding -> OnboardingScreen(
+                    initialName = profile.name,
+                    initialSemester = profile.semester,
+                    onFinish = { name, semester, days, loadExamples ->
+                        vm.completeOnboarding(name, semester, days, loadExamples)
+                    },
+                )
+                AppStage.Walkthrough -> WalkthroughScreen(onFinish = { vm.completeWalkthrough() })
+                AppStage.Main -> MainAppShell(vm)
             }
-        },
-        label = "appStage",
-    ) { currentStage ->
-        when (currentStage) {
-            AppStage.Intro -> IntroScreen(onComplete = { introDone = true })
-            AppStage.Onboarding -> OnboardingScreen(
-                initialName = profile.name,
-                initialSemester = profile.semester,
-                onFinish = { name, semester, days, loadExamples ->
-                    vm.completeOnboarding(name, semester, days, loadExamples)
-                },
-            )
-            AppStage.Walkthrough -> WalkthroughScreen(onFinish = { vm.completeWalkthrough() })
-            AppStage.Main -> MainAppShell(vm)
         }
     }
 }
 
 @Composable
 private fun MainAppShell(vm: SchoolViewModel) {
+
+    val context = LocalContext.current
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    var askedPerm by rememberSaveable { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            NotificationHelper.ensureChannel(context)
+            ReminderScheduler.syncAsync(context)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !askedPerm &&
+            profile.notificationsEnabled &&
+            !NotificationHelper.hasSystemPermission(context)
+        ) {
+            askedPerm = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
@@ -167,7 +213,14 @@ private fun MainAppShell(vm: SchoolViewModel) {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = if (onTab) 88.dp else 12.dp),
+            )
+        },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             NavHost(
