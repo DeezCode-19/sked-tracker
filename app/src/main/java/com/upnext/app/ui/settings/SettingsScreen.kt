@@ -375,7 +375,7 @@ fun SettingsScreen(
                 FormTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = "Your name (e.g. AL-DISON)",
+                    placeholder = "Your name (e.g. Al-dison Ahadain)",
                     capitalization = KeyboardCapitalization.Words,
                 )
                 RowDivider()

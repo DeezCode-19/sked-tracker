@@ -937,7 +937,7 @@ function renderIntro() {
 
 function renderOnboarding() {
   const step = state.onboardingStep;
-  const previewName = state.profile.name.trim() || "AL-DISON";
+  const previewName = state.profile.name.trim() || "Al-dison Ahadain";
   let stepBody = "";
 
   if (step === 0) {
@@ -953,7 +953,7 @@ function renderOnboarding() {
       </div>
       <div class="field-label">Your name</div>
       <div class="input-card">
-        <input id="ob-name-input" type="text" placeholder="e.g. AL-DISON" value="${esc(state.profile.name)}" autocomplete="off" />
+        <input id="ob-name-input" type="text" placeholder="e.g. Al-dison Ahadain" value="${esc(state.profile.name)}" autocomplete="off" />
       </div>
     `;
   } else if (step === 1) {
@@ -1088,7 +1088,7 @@ function renderSettings() {
         </div>
       </div>
       <div class="input-card">
-        <input id="settings-name" type="text" placeholder="Your name (e.g. AL-DISON)" value="${esc(state.profile.name)}" />
+        <input id="settings-name" type="text" placeholder="Your name (e.g. Al-dison Ahadain)" value="${esc(state.profile.name)}" />
         <div style="height:1px;background:var(--border);margin-left:16px;"></div>
         <input id="settings-sem" type="text" placeholder="Grade or term (e.g. Grade 9 or 2nd Sem)" value="${esc(state.profile.semester)}" />
       </div>
@@ -1698,7 +1698,7 @@ function bindOnboardingEvents() {
     nameInput.focus();
     nameInput.addEventListener("input", e => {
       state.profile.name = e.target.value;
-      const shown = state.profile.name.trim() || "AL-DISON";
+      const shown = state.profile.name.trim() || "Al-dison Ahadain";
       const preview = document.getElementById("ob-preview-name");
       const av = document.getElementById("ob-preview-avatar");
       if (preview) preview.textContent = shown;

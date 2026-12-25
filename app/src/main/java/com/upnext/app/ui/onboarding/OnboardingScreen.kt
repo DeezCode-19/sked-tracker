@@ -76,7 +76,7 @@ fun OnboardingScreen(
     var schoolDays by rememberSaveable { mutableStateOf(listOf(1, 2, 3, 4, 5)) }
     var loadExamples by rememberSaveable { mutableStateOf(true) }
 
-    val (salutation, previewName) = greetingText(LocalDateTime.now(), name.ifBlank { "AL-DISON" })
+    val (salutation, previewName) = greetingText(LocalDateTime.now(), name.ifBlank { "Al-dison Ahadain" })
 
     Column(
         Modifier
@@ -249,7 +249,7 @@ private fun NameStep(
             FormTextField(
                 value = name,
                 onValueChange = onNameChange,
-                placeholder = "e.g. AL-DISON",
+                placeholder = "e.g. Al-dison Ahadain",
                 capitalization = KeyboardCapitalization.Words,
             )
         }
