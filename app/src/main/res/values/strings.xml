@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Sked Tracker</string>
+
+    <!-- Home screen widgets -->
+    <string name="widget_compact_up_next_label">Up Next Pill (2x1)</string>
+    <string name="widget_compact_up_next_desc">Compact electric lime pill showing your next class and countdown.</string>
+
+    <string name="widget_up_next_square_label">Up Next Tile (2x2)</string>
+    <string name="widget_up_next_square_desc">Square hero tile with live countdown, subject name, time, and room.</string>
+
+    <string name="widget_task_counter_label">Task Counter (2x2)</string>
+    <string name="widget_task_counter_desc">Dark card tracking open tasks, completed count, and your top upcoming task.</string>
+
+    <string name="widget_today_timeline_label">Today Timeline (4x2)</string>
+    <string name="widget_today_timeline_desc">Split wide widget with your next class on the left and today\'s schedule on the right.</string>
+
+    <string name="widget_due_soon_label">Due Soon (4x2)</string>
+    <string name="widget_due_soon_desc">Wide task list showing your open count and up to three upcoming deadlines.</string>
+
+    <string name="widget_study_dashboard_label">Study Dashboard (4x4)</string>
+    <string name="widget_study_dashboard_desc">Full daily hub combining your next class banner, today\'s classes, and priority tasks.</string>
+</resources>

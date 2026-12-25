@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Sked Tracker" />
+  <meta name="theme-color" content="#F7F7F8" id="theme-color-meta" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Sked Tracker</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="studio">
+    <aside class="studio-bar">
+      <div class="studio-brand">
+        <img src="./icon.svg" alt="Sked Tracker icon" width="38" height="38" style="border-radius:10px;display:block;" />
+        <div>
+          <div class="studio-title">Sked Tracker Preview</div>
+          <div class="studio-sub">Allo ROND 100 · Lime + Glass · v1.0.0</div>
+        </div>
+      </div>
+
+      <div class="studio-controls">
+        <div class="control-group">
+          <span class="control-label">Greeting time</span>
+          <div class="pill-group" id="time-toggle">
+            <button type="button" data-time="morning" class="active">Morning</button>
+            <button type="button" data-time="afternoon">Afternoon</button>
+            <button type="button" data-time="evening">Evening</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Quick jump</span>
+          <button type="button" class="ghost-btn ghost-btn-lime" id="studio-widgets">Preview 6 Widgets</button>
+          <button type="button" class="ghost-btn" id="replay-intro">Replay Intro & Onboarding</button>
+          <button type="button" class="ghost-btn" id="studio-settings">Open Settings Screen</button>
+        </div>
+      </div>
+
+      <div class="palette-strip">
+        <span class="swatch" style="--c:#FFFFFF" title="#FFFFFF"></span>
+        <span class="swatch" style="--c:#DCF473" title="#DCF473 Lime"></span>
+        <span class="swatch" style="--c:#76767C" title="#76767C"></span>
+        <span class="swatch" style="--c:#141416" title="#141416"></span>
+      </div>
+    </aside>
+
+    <main class="phone-stage">
+      <div class="phone-frame" id="phone">
+        <div class="status-bar">
+          <span id="clock-display">10:02</span>
+          <div class="camera-pill"></div>
+          <div class="status-icons">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 10.5v3" stroke-linecap="round"/><rect x="4.5" y="9.5" width="10" height="5" rx="1" fill="currentColor" stroke="none"/></svg>
+          </div>
+        </div>
+
+        <div class="phone-screen" id="app-root">
+          <div class="screen-host" id="screen-host"></div>
+          <div class="floating-nav-wrap" id="floating-nav-wrap" aria-hidden="true">
+            <nav class="floating-pill-nav" aria-label="Primary navigation">
+              <div class="pill-slider-track" aria-hidden="true">
+                <div class="pill-slider" id="pill-slider"></div>
+              </div>
+              <button type="button" class="pill-tab-btn" data-tab="today" data-slot="0" title="Today" aria-label="Today"></button>
+              <button type="button" class="pill-tab-btn" data-tab="schedule" data-slot="1" title="Schedule" aria-label="Schedule"></button>
+              <button type="button" class="pill-add-btn" id="center-quick-add" title="Quick add task" aria-label="Quick add task"></button>
+              <button type="button" class="pill-tab-btn" data-tab="tasks" data-slot="3" title="Tasks" aria-label="Tasks"></button>
+              <button type="button" class="pill-tab-btn" data-tab="subjects" data-slot="4" title="Subjects" aria-label="Subjects"></button>
+            </nav>
+          </div>
+        </div>
+        <div class="toast" id="toast"></div>
+        <div class="sheet-backdrop" id="sheet-backdrop"></div>
+        <div class="bottom-sheet" id="bottom-sheet"></div>
+        <input type="file" id="backup-file-input" accept=".json,application/json" style="display:none;" />
+        <div class="home-indicator"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

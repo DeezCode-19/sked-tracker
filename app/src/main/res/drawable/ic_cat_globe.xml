@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- History & Social: clean globe -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,3.5 A8.5,8.5 0 1,0 12,20.5 A8.5,8.5 0 1,0 12,3.5 Z M3.8,12 H20.2 M12,3.5 C14.5,6 15.5,8.8 15.5,12 C15.5,15.2 14.5,18 12,20.5 C9.5,18 8.5,15.2 8.5,12 C8.5,8.8 9.5,6 12,3.5 Z"
+        android:strokeWidth="1.75"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
